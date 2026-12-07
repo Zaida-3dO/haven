@@ -40,7 +40,7 @@ export function ringLayout(count) {
   }
   return Array.from({ length: count }, (_, i) => {
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / count;
-    return { x: 50 + 36 * Math.cos(angle), y: 53 + 30 * Math.sin(angle) };
+    return { x: 50 + 38 * Math.cos(angle), y: 51 + 32 * Math.sin(angle) };
   });
 }
 

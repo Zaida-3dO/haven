@@ -9,6 +9,7 @@
 
 import { el } from '../../page-dom.js';
 import { drawIcon, drawScene, hasScene, hueForArea } from '../art/draw.js';
+import { iconFor } from '../art/icons.js';
 import { statusChips } from '../live-badges.js';
 import { drawWhenSeen } from '../motion.js';
 import { guideHref } from '../render-markdown.js';
@@ -29,9 +30,11 @@ export function hueOf(model, node) {
   return hueForArea(area, position);
 }
 
-/** The icon key to draw for a node: its own, else its area's. */
+/** The icon key to draw for a node: its own when the set knows it, else its area's. */
 export function iconOf(model, node) {
-  return node?.icon ?? areaOf(model, node)?.icon ?? null;
+  const own = node?.icon ?? null;
+  if (own && (iconFor(own) || hasScene(own))) return own;
+  return areaOf(model, node)?.icon ?? own;
 }
 
 /** A link inside the guide. `zoom` makes it take part in the zoom (see motion.js). */

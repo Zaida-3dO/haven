@@ -631,6 +631,11 @@
   .guide-bar__trail li:nth-child(2)::before {
     content: none;
   }
+
+  /* The page's own name is the heading right below; the trail is the way up. */
+  .guide-bar__trail li:last-child:not(:nth-child(2)) {
+    display: none;
+  }
 }
 
 /* Glossary: words as chips that open their meaning underneath. */
@@ -1171,11 +1176,14 @@
 }
 
 .guide-row__subtitle {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--haven-fg-secondary);
   font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .guide-row__trail {
@@ -1255,7 +1263,7 @@
 }
 
 .guide-house__room--empty .guide-house__label {
-  background: transparent;
+  background: color-mix(in oklab, var(--haven-surface) 70%, transparent);
   color: var(--haven-fg-secondary);
   font-weight: 500;
 }
@@ -1371,7 +1379,7 @@
 
 .guide-map__stage {
   position: relative;
-  height: 600px;
+  height: 680px;
   transition: transform 280ms var(--guide-ease);
 }
 
@@ -1455,9 +1463,14 @@
 }
 
 .guide-map__subtitle {
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--haven-fg-secondary);
   font-size: 14px;
   line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .guide-map__node .guide-chip {

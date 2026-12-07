@@ -28,7 +28,8 @@ export const ICONS = Object.freeze({
   chip: 'M7 7h10v10H7zM10 10h4v4h-4zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   bank: 'M3 10 12 4l9 6M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 21h18',
   card: 'M3 6h18v12H3zM3 10h18M7 14.5h3',
-  coins: 'M9.5 14.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM14.5 9.6a5.5 5.5 0 1 1-5 9.6',
+  coins:
+    'M12 3.5c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6.5v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5M4 11.5v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5',
   folder: 'M3 6.5V19h18V8.5h-9l-2-3H3z',
   house: 'M3 11 12 4l9 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20',
   laptop: 'M5 5h14v10H5zM2.5 19h19l-2-4h-15z',

@@ -465,7 +465,8 @@ function node(target, model, ctx) {
     ? [
         pageHead(doc, model, shown, { chips: statusChips(doc, model, shown) }),
         flowStrip(doc, shown, ctx),
-        isHouseArea(shown) ? houseView(doc, model) : null,
+        // The way down comes first; the house model is the second way in,
+        // for "where in the flat is that?".
         kids.length
           ? el(
               'section',
@@ -477,6 +478,7 @@ function node(target, model, ctx) {
               doc
             )
           : null,
+        isHouseArea(shown) ? houseView(doc, model) : null,
         prose,
       ]
     : [

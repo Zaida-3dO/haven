@@ -377,5 +377,7 @@ export const SCENE_ALIASES = Object.freeze({
 /** The scene for an icon key, or null when the key has none. */
 export function sceneFor(key) {
   const name = String(key ?? '').toLowerCase();
-  return SCENES[name] ?? SCENES[SCENE_ALIASES[name]] ?? null;
+  if (Object.hasOwn(SCENES, name)) return SCENES[name];
+  if (Object.hasOwn(SCENE_ALIASES, name)) return SCENES[SCENE_ALIASES[name]] ?? null;
+  return null;
 }

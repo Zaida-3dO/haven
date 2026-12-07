@@ -68,6 +68,10 @@ const BASIC = {
       '  - label: Bad',
       '    url: javascript:alert(1)',
       'money-from: Example joint account',
+      'money-to: Example savings pot',
+      'amount: about 40 a month',
+      'admin-only: true',
+      'steps: [Find the stopcock under the sink, Turn it clockwise]',
       'login-lives-in: The password manager, under Example Water',
       'automatic: Monthly direct debit',
       'cadence: monthly',
@@ -203,7 +207,7 @@ describe('front matter parsing', () => {
   test('splits only a block that starts on the first line', () => {
     assert.deepEqual(splitFrontMatter('---\na: 1\n---\nbody'), { raw: 'a: 1', body: 'body' });
     assert.deepEqual(splitFrontMatter('﻿---\r\na: 1\r\n---\r\nbody'), {
-      raw: 'a: 1\r',
+      raw: 'a: 1',
       body: 'body',
     });
     assert.equal(splitFrontMatter('text\n---\na: 1\n---\n').raw, null);
@@ -218,6 +222,22 @@ describe('front matter parsing', () => {
     assert.equal(parseYamlSafely('- a list').error, 'FRONT_MATTER_INVALID');
     assert.deepEqual(parseYamlSafely('a: 2026-12-01').data, { a: '2026-12-01' });
     assert.deepEqual(parseYamlSafely('').data, {});
+  });
+
+  test('a note saved with Windows line endings parses, even when the last key is a list', () => {
+    // Regression: a lone carriage return after a closing bracket on the last
+    // line made the YAML parser report a stray scalar, so the whole block was
+    // refused and the note lost its subtitle, icon and emergency flag.
+    const lists = ['keywords: [one, two, three]', 'keywords:\r\n  - one\r\n  - two', 'room: Hall'];
+    for (const last of lists) {
+      const text = `---\r\ntitle: "A note"\r\nemergency: true\r\n${last}\r\n---\r\nBody\r\n`;
+      const { raw, body } = splitFrontMatter(text);
+      const parsed = parseYamlSafely(raw);
+      assert.equal(parsed.error, undefined, JSON.stringify(last));
+      assert.equal(parsed.data.title, 'A note');
+      assert.equal(parsed.data.emergency, true);
+      assert.equal(body, 'Body\r\n');
+    }
   });
 
   test('gaps count every highlight that says "to fill", outside code', () => {
@@ -295,7 +315,11 @@ describe('the guide index', () => {
       provider: 'Example Water Co',
       link: 'https://water.example.invalid/account',
       links: [{ label: 'Pay a bill', url: 'https://water.example.invalid/pay' }],
+      adminOnly: true,
       moneyFrom: 'Example joint account',
+      moneyTo: 'Example savings pot',
+      amount: 'about 40 a month',
+      steps: ['Find the stopcock under the sink', 'Turn it clockwise'],
       loginLivesIn: 'The password manager, under Example Water',
       automatic: 'Monthly direct debit',
       cadence: 'monthly',

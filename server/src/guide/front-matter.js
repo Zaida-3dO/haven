@@ -52,7 +52,13 @@ export function splitFrontMatter(text) {
   for (let i = 1; i < lines.length; i += 1) {
     if (CLOSE_RE.test(lines[i].replace(/\r$/, ''))) {
       return {
-        raw: lines.slice(1, i).join('\n'),
+        // A note saved with Windows line endings leaves a lone `\r` at the end
+        // of the last line; after a `[flow, list]` the YAML parser reads that
+        // as a stray scalar and refuses the whole block.
+        raw: lines
+          .slice(1, i)
+          .map((line) => line.replace(/\r$/, ''))
+          .join('\n'),
         body: lines.slice(i + 1).join('\n'),
       };
     }
@@ -257,7 +263,10 @@ const FIELDS = new Map([
   ['provider', ['provider', text(80)]],
   ['link', ['link', url('https:')]],
   ['links', ['links', list(linkEntry, 10)]],
+  ['admin-only', ['adminOnly', boolean]],
   ['money-from', ['moneyFrom', text(80)]],
+  ['money-to', ['moneyTo', text(80)]],
+  ['amount', ['amount', text(60)]],
   ['login-lives-in', ['loginLivesIn', text(140)]],
   ['automatic', ['automatic', text(140)]],
   ['cadence', ['cadence', text(60)]],
@@ -274,6 +283,7 @@ const FIELDS = new Map([
   ['last-checked', ['lastChecked', date]],
   ['review-every', ['reviewEvery', months]],
   ['flow', ['flow', list(flowEntry, 20)]],
+  ['steps', ['steps', list(text(240), 12)]],
   ['slug', ['slug', id]],
 ]);
 
@@ -288,7 +298,7 @@ export const NODE_FIELDS = Object.freeze(
   [...FIELDS.values()]
     .map(([api]) => api)
     .filter((api) => api !== 'slug')
-    .map((api) => [api, ['links', 'keywords', 'flow'].includes(api) ? [] : null])
+    .map((api) => [api, ['links', 'keywords', 'flow', 'steps'].includes(api) ? [] : null])
 );
 
 export const ROOT_ONLY_FIELDS = Object.freeze([

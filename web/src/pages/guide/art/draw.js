@@ -53,7 +53,8 @@ const HUE_BY_ICON = Object.freeze({
  * otherwise by its place among the areas, so two neighbours rarely match.
  */
 export function hueForArea(area, position = 0) {
-  const byIcon = HUE_BY_ICON[String(area?.icon ?? '').toLowerCase()];
+  const name = String(area?.icon ?? '').toLowerCase();
+  const byIcon = Object.hasOwn(HUE_BY_ICON, name) ? HUE_BY_ICON[name] : null;
   return byIcon ?? HUES[Math.abs(position) % HUES.length];
 }
 

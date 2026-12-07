@@ -119,6 +119,16 @@ export const config = {
    * read-only, so no new volume is needed for the common deployment.
    */
   mediaLibraryFile: process.env.HAVEN_MEDIA_LIBRARY_FILE ?? './config/media-library.json',
+
+  /**
+   * The Haven guide's content: a folder of markdown notes, published there
+   * from the owner's notes. Lives on the read-only `./config` mount like the
+   * files above; its absence is the normal state of a fresh install, and the
+   * guide then says it is not configured. The folder is private (it describes
+   * the home) and is gitignored: the repo ships `config/guide.example/` only.
+   * See docs/GUIDE-CONTENT.md.
+   */
+  guideDir: process.env.HAVEN_GUIDE_DIR ?? './config/guide',
 };
 
 /**

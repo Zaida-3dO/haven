@@ -339,6 +339,32 @@ export function createHomeAssistantConnector({
       }
     },
 
+    /**
+     * The raw `/api/states` list, for the guide's live checks.
+     *
+     * Same URL, token and timeout as everything above, and the same "never
+     * throws for an expected condition" rule. Not cached here: the guide's
+     * check runner holds the one shared read (DESIGN §6.10), and the notice
+     * cache above holds mapped notices, not states.
+     *
+     * The caller gets entity objects that name the home's internals; it is
+     * responsible for sending none of that to a browser. On failure it gets a
+     * code only, with no upstream text, because that text can name the host.
+     */
+    async fetchStates() {
+      const conf = configuration();
+      if (!conf.ok) {
+        return { status: HA_STATUS.NOT_CONFIGURED, reason: conf.reason, hint: conf.hint };
+      }
+
+      try {
+        const states = await call('/api/states', conf);
+        return { status: HA_STATUS.OK, states: Array.isArray(states) ? states : [] };
+      } catch {
+        return { status: HA_STATUS.ERROR, error: 'UPSTREAM_UNAVAILABLE' };
+      }
+    },
+
     clearCache() {
       cache = null;
     },

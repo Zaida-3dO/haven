@@ -14,6 +14,7 @@ money-from: Joint account
 login-lives-in: Password manager, under Example Water Co
 automatic: Monthly direct debit
 cadence: monthly
+amount: about 40
 owner: both
 scope: flat
 room: kitchen

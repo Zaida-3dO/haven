@@ -434,6 +434,45 @@ describe('the guide index', () => {
     }
   });
 
+  test('a note with Windows line endings keeps its front matter, whatever its last key', async (t) => {
+    // Regression: these notes were refused whole (FRONT_MATTER_INVALID) because a
+    // lone carriage return after a closing bracket on the last line reads as a
+    // stray scalar. They lost their subtitle, icon and emergency flag.
+    const crlf = (text) => text.replace(/\n/g, '\r\n');
+    const dir = writeTree({
+      'Start here.md': note('title: Home'),
+      'Hall/Hall.md': note('title: The hall'),
+      'Hall/Draught.md': crlf(
+        note(
+          [
+            'title: "A draught"',
+            'subtitle: "Cold air by the door: check the seal first"',
+            'icon: flame',
+            'room: Hall / store',
+            'emergency: true',
+            'keywords: [draught, door, cold]',
+          ].join('\n'),
+          'Check the seal.\n'
+        )
+      ),
+      'Hall/Letterbox.md': crlf(note('title: Letterbox\nkeywords:\n  - post\n  - mail', 'x\n')),
+    });
+    const app = await guideServer(t, dir);
+    const index = await getIndex(app);
+
+    const draught = byPath(index, 'hall/draught');
+    assert.equal(draught.title, 'A draught');
+    assert.equal(draught.subtitle, 'Cold air by the door: check the seal first');
+    assert.equal(draught.icon, 'flame');
+    assert.equal(draught.emergency, true);
+    assert.deepEqual(draught.keywords, ['draught', 'door', 'cold']);
+    assert.deepEqual(byPath(index, 'hall/letterbox').keywords, ['post', 'mail']);
+    assert.ok(
+      !index.notices.some((n) => n.code.startsWith('FRONT_MATTER')),
+      'no front matter notice for either note'
+    );
+  });
+
   test('slug collisions, reserved slugs and unusable names are skipped with notices', async (t) => {
     const app = await guideServer(t, writeTree(BASIC));
     const index = await getIndex(app);

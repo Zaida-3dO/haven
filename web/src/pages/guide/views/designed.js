@@ -137,7 +137,7 @@ function searchBox(doc, model) {
         type: 'search',
         autocomplete: 'off',
         spellcheck: 'false',
-        placeholder: 'Try “water bill”, “lights not working” or “what is the NAS”',
+        placeholder: 'Try “lights not working”',
         'aria-controls': 'guide-search-results',
         'aria-describedby': 'guide-search-count',
       },
@@ -337,25 +337,31 @@ function glossary(doc, model, entries, ctx) {
       chip.setAttribute('aria-expanded', 'true');
       const entry = entries[i];
       const see = entry.see ? model.nodeByPath(entry.see) : null;
+      // `replaceChildren(null)` would draw the word "null": only real nodes go in.
       panel.replaceChildren(
-        el('p', { class: 'guide-terms__term', text: entry.term }, doc),
-        el('p', { class: 'guide-terms__means', text: entry.means }, doc),
-        see
-          ? guideLink(
-              doc,
-              guideHref(see),
-              [el('span', { text: `See ${see.title}` }, doc), drawIcon(doc, 'chevron')],
-              {
-                className: 'guide-inline-link',
-                zoom: see.path,
-              }
-            )
-          : null
+        ...[
+          el('p', { class: 'guide-terms__term', text: entry.term }, doc),
+          el('p', { class: 'guide-terms__means', text: entry.means }, doc),
+          see
+            ? guideLink(
+                doc,
+                guideHref(see),
+                [el('span', { text: `See ${see.title}` }, doc), drawIcon(doc, 'chevron')],
+                {
+                  className: 'guide-inline-link',
+                  zoom: see.path,
+                }
+              )
+            : null,
+        ].filter(Boolean)
       );
       panel.hidden = true;
       placeUnder(i);
       panel.hidden = false;
-      panel.scrollIntoView?.({ block: 'nearest', behavior: ctx?.reducedMotion ? 'auto' : 'smooth' });
+      panel.scrollIntoView?.({
+        block: 'nearest',
+        behavior: ctx?.reducedMotion ? 'auto' : 'smooth',
+      });
     });
   });
 
@@ -462,9 +468,7 @@ function siblings(doc, model, node) {
           'ul',
           {
             class: 'guide-rows guide-rows--compact',
-            children: others.map((n, index) =>
-              rowLink(doc, model, n, { index, showTrail: false })
-            ),
+            children: others.map((n, index) => rowLink(doc, model, n, { index, showTrail: false })),
           },
           doc
         ),
@@ -620,11 +624,7 @@ function firstThings(doc, model, node) {
       : null;
   const calls = callLinks(doc, node);
   if (!written && !calls) return null;
-  return el(
-    'div',
-    { class: 'guide-first', children: [written, calls].filter(Boolean) },
-    doc
-  );
+  return el('div', { class: 'guide-first', children: [written, calls].filter(Boolean) }, doc);
 }
 
 function emergencyGroups(doc, model, groups) {
@@ -748,7 +748,9 @@ function noticesSection(doc, model) {
                       { class: 'guide-notice__what', text: NOTICE_WORDS[n.code] ?? n.code },
                       doc
                     ),
-                    n.source ? el('code', { class: 'guide-notice__file', text: n.source }, doc) : null,
+                    n.source
+                      ? el('code', { class: 'guide-notice__file', text: n.source }, doc)
+                      : null,
                     KEY_NOTICES.has(n.code) && n.detail
                       ? el('code', { class: 'guide-notice__key', text: n.detail }, doc)
                       : null,
@@ -788,7 +790,11 @@ function gaps(target, model, ctx) {
             model,
             groups,
             (n) =>
-              el('span', { class: 'guide-chip guide-chip--gap', text: `${n.gaps} to fill in` }, doc),
+              el(
+                'span',
+                { class: 'guide-chip guide-chip--gap', text: `${n.gaps} to fill in` },
+                doc
+              ),
             { noteBelow: true }
           )
         : []),

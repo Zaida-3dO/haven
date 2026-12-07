@@ -29,7 +29,10 @@ const squash = (text) =>
     .toLowerCase()
     .replace(/['’]/g, '');
 
-const tokensOf = (text) => squash(text).split(/[^a-z0-9]+/).filter(Boolean);
+const tokensOf = (text) =>
+  squash(text)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 
 /** A light trim of the ending: lights → light, leaking → leak, bills → bill. */
 export function stem(word) {
@@ -49,7 +52,9 @@ export function stem(word) {
 export function queryWords(query) {
   const all = tokensOf(query);
   const kept = all.filter((w) => !STOP_WORDS.has(w));
-  return [...new Set((kept.length ? kept : all).map(stem))];
+  // Only little words: what was asked for, but a one- or two-letter word is not a search.
+  const words = kept.length ? kept : all.filter((w) => w.length >= 3);
+  return [...new Set(words.map(stem))];
 }
 
 /** Whether one wanted word starts any of the page's words. */
@@ -63,7 +68,10 @@ function nodeText(model, node) {
         node.subtitle,
         node.provider,
         ...(node.keywords ?? []),
-        ...model.breadcrumbs(node.path).map((c) => c.title),
+        ...model
+          .breadcrumbs(node.path)
+          .slice(1)
+          .map((c) => c.title),
       ]
         .filter(Boolean)
         .join(' ')
@@ -96,10 +104,7 @@ export function searchGuide(model, query) {
   return (enough.length ? enough : scored)
     .sort(
       (a, b) =>
-        b.matched - a.matched ||
-        b.inTitle - a.inTitle ||
-        b.starts - a.starts ||
-        a.order - b.order
+        b.matched - a.matched || b.inTitle - a.inTitle || b.starts - a.starts || a.order - b.order
     )
     .map((s) => s.node);
 }

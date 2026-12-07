@@ -88,3 +88,85 @@ test.describe('guide motion', () => {
     });
   });
 });
+
+test.describe('the guide on paper', () => {
+  for (const path of ['/guide/emergency', '/guide/house/bills/water']) {
+    test(`${path} prints as the guide alone, in full width`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator('.guide--d h1')).toBeVisible();
+      await page.emulateMedia({ media: 'print' });
+
+      // The dashboard is only hidden on screen by an attribute; print must not bring it back.
+      const display = (selector) =>
+        page.locator(selector).evaluate((node) => getComputedStyle(node).display);
+      expect(await display('.grid-stack')).toBe('none');
+      expect(await display('.haven-header')).toBe('none');
+      expect(await display('.haven-sidebar')).toBe('none');
+
+      // Black on white, whichever theme is on screen, and as wide as the page.
+      const ink = await page
+        .locator('.guide--d h1')
+        .evaluate((node) => getComputedStyle(node).color);
+      expect(ink).toBe('rgb(0, 0, 0)');
+      const box = await page.locator('.guide--d').boundingBox();
+      expect(box.width).toBeGreaterThan(600);
+    });
+  }
+
+  test('the emergency page prints every first step, with nothing cut short', async ({ page }) => {
+    await page.goto('/guide/emergency');
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByText('Take the dimmer cover off the wall switch').first()).toBeVisible();
+    // The column that scrolls on screen must not cut the printout to one screen.
+    const cut = await page
+      .locator('#haven-chrome')
+      .evaluate((node) => getComputedStyle(node).overflowY);
+    expect(cut).toBe('visible');
+  });
+});
+
+test.describe('finding and reading on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('a question finds the page, and a word opens its meaning in view', async ({ page }) => {
+    await page.goto('/guide');
+    await page.getByRole('searchbox').fill('how do I pay the water bill');
+    await expect(page.locator('.guide-search__results .guide-row').first()).toContainText('Water');
+
+    await page.getByRole('searchbox').fill('what is the NAS');
+    await expect(page.locator('.guide-term-result').first()).toBeVisible();
+
+    await page.getByRole('searchbox').fill('');
+    const chip = page.locator('.guide-term').first();
+    await chip.click();
+    const panel = page.locator('.guide-terms__panel');
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
+  });
+
+  test('Back returns to where the reader was on a long page', async ({ page }) => {
+    await page.goto('/guide');
+    await expect(page.locator('.guide-hero')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 260));
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(100);
+
+    await page.locator('.guide-card--area').first().click();
+    await expect(page).not.toHaveURL(/\/guide$/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await page.goBack();
+    await expect(page.locator('.guide-hero')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
+  });
+
+  test('the header says Guide in words', async ({ page }) => {
+    await page.goto('/');
+    const link = page.getByRole('link', { name: 'Haven guide' });
+    await expect(link).toContainText('Guide');
+    const box = await link.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  });
+});

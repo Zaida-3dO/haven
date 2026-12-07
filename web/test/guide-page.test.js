@@ -255,7 +255,11 @@ test('the first paint does not wait for the live checks, which fill in when they
   release();
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert.match(body.textContent, /Down/, 'the marks were patched in place when the answer landed');
-  assert.equal(calls.filter((c) => c === '/api/guide/live').length, 1, 'one probe, not one per call');
+  assert.equal(
+    calls.filter((c) => c === '/api/guide/live').length,
+    1,
+    'one probe, not one per call'
+  );
 });
 
 test('a failed load renders a retry notice, not a crash', async () => {

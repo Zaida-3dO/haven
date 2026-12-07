@@ -5,6 +5,8 @@ icon: chart
 provider: Example Broker
 link: https://broker.example.invalid/
 money-from: Current account
+money-to: Example savings pot
+amount: varies
 login-lives-in: Password manager, under Example Broker
 owner: Alex
 scope: portable

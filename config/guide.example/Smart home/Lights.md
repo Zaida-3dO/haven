@@ -4,6 +4,9 @@ subtitle: How the lights work, and how to go back to plain switches
 icon: bulb
 order: 10
 emergency: true
+steps:
+  - Take the dimmer cover off the wall switch
+  - Use the plain switch underneath
 live-check: hallway-light
 expect: up
 room: hallway

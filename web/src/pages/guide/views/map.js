@@ -450,7 +450,8 @@ function armBack(target, ctx) {
     const live = target.guideMapCtx;
     if (event.defaultPrevented || (event.button !== undefined && event.button !== 0)) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = event.target?.closest?.('.guide-machine__back') ?? event.target?.closest?.('.guide-crumb');
+    const link =
+      event.target?.closest?.('.guide-machine__back') ?? event.target?.closest?.('.guide-crumb');
     if (link?.getAttribute?.('href') !== '/guide/map') return;
     if (live?.previousPath?.() !== '/guide/map' || !live.back) return;
     event.preventDefault();

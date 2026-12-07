@@ -209,7 +209,9 @@ function figureOf(doc, node) {
       class: 'guide-figure',
       children: [
         el('span', { class: 'guide-figure__amount', text: node.amount }, doc),
-        node.cadence ? el('span', { class: 'guide-figure__cadence', text: node.cadence }, doc) : null,
+        node.cadence
+          ? el('span', { class: 'guide-figure__cadence', text: node.cadence }, doc)
+          : null,
       ],
     },
     doc
@@ -387,15 +389,15 @@ export function glance(doc, model, node) {
                                 doc
                               )
                             : key === 'runsOn' && machine
-                            ? guideLink(
-                                doc,
-                                `/guide/map/${encodeURIComponent(machine.id)}`,
-                                el('span', { text: value }, doc),
-                                {
-                                  className: 'guide-inline-link',
-                                }
-                              )
-                            : el('span', { text: value }, doc),
+                              ? guideLink(
+                                  doc,
+                                  `/guide/map/${encodeURIComponent(machine.id)}`,
+                                  el('span', { text: value }, doc),
+                                  {
+                                    className: 'guide-inline-link',
+                                  }
+                                )
+                              : el('span', { text: value }, doc),
                         ],
                       },
                       doc
@@ -434,22 +436,22 @@ export function actions(doc, node) {
           {
             class: 'guide-admin-link',
             children: [
-              el('a', {
-                class: 'guide-inline-link',
-                text: 'Admin page (not needed day to day)',
-                attrs: { href: node.link, target: '_blank', rel: 'noopener noreferrer' },
-              }, doc),
+              el(
+                'a',
+                {
+                  class: 'guide-inline-link',
+                  text: 'Admin page (not needed day to day)',
+                  attrs: { href: node.link, target: '_blank', rel: 'noopener noreferrer' },
+                },
+                doc
+              ),
             ],
           },
           doc
         )
       : null;
   if (!buttons.length && !quiet) return null;
-  return el(
-    'div',
-    { class: 'guide-actions', children: [...buttons, quiet].filter(Boolean) },
-    doc
-  );
+  return el('div', { class: 'guide-actions', children: [...buttons, quiet].filter(Boolean) }, doc);
 }
 
 const ARROW = /\s*(?:→|⟶|->|=>)\s*/;

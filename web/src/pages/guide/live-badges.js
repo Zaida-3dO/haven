@@ -80,6 +80,26 @@ export function statusChips(doc, model, node, { freshness = false, compact = fal
 }
 
 /**
+ * "6 running · 7 not checked": what was found, said as counts of things rather
+ * than as a fraction, so a service nobody has probed does not read as an outage.
+ */
+function countsText({ up, down, unknown }) {
+  return [
+    up ? `${up} running` : null,
+    down ? `${down} down` : null,
+    unknown ? `${unknown} not checked` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const tally = (states) => ({
+  up: states.filter((s) => s === 'up').length,
+  down: states.filter((s) => s === 'down').length,
+  unknown: states.filter((s) => s !== 'up' && s !== 'down').length,
+});
+
+/**
  * What a machine on the map adds up to: `{ state, text }`, where state is
  * `up` (all running), `down` (one or more down), `unknown` (some not checked)
  * or `none` (nothing on it has a check).
@@ -87,9 +107,8 @@ export function statusChips(doc, model, node, { freshness = false, compact = fal
 export function machineState(model, machineId) {
   const services = model.servicesOn(machineId);
   const checked = services.filter((s) => s.liveCheck);
-  const states = checked.map((s) => model.liveState(s)?.state);
-  const down = states.filter((s) => s === 'down').length;
-  const up = states.filter((s) => s === 'up').length;
+  const counts = tally(checked.map((s) => model.liveState(s)?.state));
+  const { up, down } = counts;
 
   if (!services.length) return { state: 'none', text: 'Nothing listed yet' };
   if (!checked.length) {
@@ -98,24 +117,36 @@ export function machineState(model, machineId) {
       text: services.length === 1 ? '1 thing here' : `${services.length} things here`,
     };
   }
-  if (down) return { state: 'down', text: `${down} down` };
+  if (down) return { state: 'down', text: countsText(counts) };
   if (!up) return { state: 'unknown', text: 'Not checked yet' };
   if (up === checked.length) return { state: 'up', text: 'All running' };
-  return { state: 'unknown', text: `${up} of ${checked.length} running` };
+  return { state: 'unknown', text: countsText(counts) };
 }
 
-/** "12 of 13 running" across every service on the map, or null with no checks. */
+/** "6 running · 7 not checked" across every service on the map, or null with no checks. */
 export function builtState(model) {
   const checked = (model.allNodes?.() ?? []).filter((n) => n.runsOn && n.liveCheck);
   if (!checked.length) return null;
-  const states = checked.map((n) => model.liveState(n)?.state);
-  const up = states.filter((s) => s === 'up').length;
-  const down = states.filter((s) => s === 'down').length;
+  const counts = tally(checked.map((n) => model.liveState(n)?.state));
+  const { up, down } = counts;
   if (!up && !down) return { state: 'unknown', text: 'Not checked yet' };
   return {
     state: down ? 'down' : up === checked.length ? 'up' : 'unknown',
-    text: up === checked.length ? 'All running' : `${up} of ${checked.length} running`,
+    text: up === checked.length ? 'All running' : countsText(counts),
   };
+}
+
+/**
+ * The words of a summary mark. A state gets a dot (never colour alone); "nothing
+ * listed yet" is not a state, so it is plain words with no dot.
+ */
+function summaryChildren(doc, summary) {
+  return [
+    summary.state === 'none'
+      ? null
+      : el('span', { class: 'guide-dot', attrs: { 'aria-hidden': 'true' } }, doc),
+    el('span', { text: summary.text }, doc),
+  ].filter(Boolean);
 }
 
 /** A dot-and-word mark for a summary (`machineState` / `builtState`). */
@@ -126,10 +157,7 @@ export function summaryMark(doc, summary, className, key) {
     {
       class: `guide-chip guide-chip--live guide-chip--${summary.state} ${className}`,
       attrs: { 'data-key': key ?? '', 'data-live': summary.state },
-      children: [
-        el('span', { class: 'guide-dot', attrs: { 'aria-hidden': 'true' } }, doc),
-        el('span', { text: summary.text }, doc),
-      ],
+      children: summaryChildren(doc, summary),
     },
     doc
   );
@@ -175,10 +203,7 @@ export function patchLive(target, model, doc) {
 function patchSummary(mark, summary, doc) {
   if (!summary) return;
   const before = mark.getAttribute('data-live');
-  mark.replaceChildren(
-    el('span', { class: 'guide-dot', attrs: { 'aria-hidden': 'true' } }, doc),
-    el('span', { text: summary.text }, doc)
-  );
+  mark.replaceChildren(...summaryChildren(doc, summary));
   mark.className = mark.className.replace(
     /guide-chip--(up|down|unknown|none)\b/,
     `guide-chip--${summary.state}`

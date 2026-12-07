@@ -101,9 +101,24 @@ function toTop(body, doc) {
   if (scroller) scroller.scrollTop = 0;
 }
 
+/**
+ * A new place starts at the top. Back and Forward go back to where the reader
+ * was instead: the router kept that, and hands it over once the view is drawn.
+ */
+function resetScroll(ctx, body, doc) {
+  if (ctx?.navigation === 'pop' && ctx.restoreScroll) ctx.restoreScroll();
+  else toTop(body, doc);
+}
+
+/** The Haven bar keeps its own name, so it stays still while the page zooms. */
+function nameChrome(doc) {
+  setName(doc?.querySelector?.('.haven-header'), 'haven-header');
+}
+
 function markDirection(doc, dir) {
   const root = doc?.documentElement;
   if (root?.setAttribute) root.setAttribute('data-guide-dir', dir);
+  nameChrome(doc);
 }
 
 function unmarkDirection(doc) {
@@ -123,7 +138,7 @@ export function transition(from, to, apply, ctx) {
   const body = ctx?.body ?? null;
   const swap = (dir) => {
     apply();
-    if (to.view !== 'map' || from.view !== 'map') toTop(body ?? doc?.body, doc);
+    if (to.view !== 'map' || from.view !== 'map') resetScroll(ctx, body ?? doc?.body, doc);
     const root = body ?? doc;
     if (dir === 'in') nameHead(root);
     if (dir === 'out') nameCard(cardToward(root, restOf(from.route)));
@@ -142,7 +157,7 @@ export function transition(from, to, apply, ctx) {
     !(from.view === 'map' && to.view === 'map');
   if (!animated) {
     apply();
-    if (!(from.view === 'map' && to.view === 'map')) toTop(body ?? doc?.body, doc);
+    if (!(from.view === 'map' && to.view === 'map')) resetScroll(ctx, body ?? doc?.body, doc);
     return;
   }
 

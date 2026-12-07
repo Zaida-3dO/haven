@@ -16,9 +16,11 @@
 
 import { el, svg } from '../../page-dom.js';
 import { drawIcon, drawScene } from '../art/draw.js';
+import { firstSteps } from '../guide-model.js';
 import { builtState, patchLive, statusChips, summaryMark } from '../live-badges.js';
 import { armZoom, transition as zoomTransition } from '../motion.js';
 import { renderMarkdown } from '../render-markdown.js';
+import { searchGlossary, searchGuide } from '../search.js';
 import { houseView } from './house.js';
 import { edgesOf, map as mapView, ringLayout } from './map.js';
 import {
@@ -40,6 +42,7 @@ import {
 } from './parts.js';
 
 const RESULTS_MAX = 8;
+const GLOSSARY_MAX = 2;
 
 function page(doc, kind, children) {
   return el('div', { class: `guide guide--d guide--${kind}`, children }, doc);
@@ -88,36 +91,40 @@ function emergencyStrip(doc, model) {
   );
 }
 
-function haystack(model, node) {
-  return [
-    node.title,
-    node.subtitle,
-    node.provider,
-    ...(node.keywords ?? []),
-    ...model.breadcrumbs(node.path).map((c) => c.title),
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
-}
+export { searchGuide };
 
-/** Every node matching all the words typed, best first (a title hit beats the rest). */
-export function searchGuide(model, query) {
-  const words = String(query ?? '')
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!words.length) return [];
-  const scored = [];
-  for (const node of model.allNodes()) {
-    if (node === model.root) continue;
-    const text = haystack(model, node);
-    if (!words.every((w) => text.includes(w))) continue;
-    const name = String(node.title).toLowerCase();
-    const score = name.startsWith(words[0]) ? 0 : name.includes(words[0]) ? 1 : 2;
-    scored.push([score, node]);
-  }
-  return scored.sort((a, b) => a[0] - b[0]).map(([, node]) => node);
+/** A glossary answer in the results: the word, what it means, and where to read more. */
+function termRow(doc, model, entry, index) {
+  const see = entry.see ? model.nodeByPath(entry.see) : null;
+  return el(
+    'li',
+    {
+      class: 'guide-rows__item guide-term-result',
+      attrs: { style: `--i: ${Math.min(index, 5)}` },
+      children: [
+        el(
+          'div',
+          {
+            class: 'guide-term-result__box',
+            children: [
+              el('p', { class: 'guide-terms__term', text: entry.term }, doc),
+              el('p', { class: 'guide-terms__means', text: entry.means }, doc),
+              see
+                ? guideLink(
+                    doc,
+                    guideHref(see),
+                    [el('span', { text: `See ${see.title}` }, doc), drawIcon(doc, 'chevron')],
+                    { className: 'guide-inline-link', zoom: see.path }
+                  )
+                : null,
+            ],
+          },
+          doc
+        ),
+      ],
+    },
+    doc
+  );
 }
 
 function searchBox(doc, model) {
@@ -130,7 +137,7 @@ function searchBox(doc, model) {
         type: 'search',
         autocomplete: 'off',
         spellcheck: 'false',
-        placeholder: 'Try “water”, “filter” or “shares”',
+        placeholder: 'Try “water bill”, “lights not working” or “what is the NAS”',
         'aria-controls': 'guide-search-results',
         'aria-describedby': 'guide-search-count',
       },
@@ -150,14 +157,17 @@ function searchBox(doc, model) {
 
   const show = () => {
     const query = input.value.trim();
+    const words = searchGlossary(model, query).slice(0, GLOSSARY_MAX);
     const found = searchGuide(model, query);
     results.replaceChildren(
+      ...words.map((entry, index) => termRow(doc, model, entry, index)),
       ...found.slice(0, RESULTS_MAX).map((node, index) => rowLink(doc, model, node, { index }))
     );
+    const total = words.length + found.length;
     count.textContent = !query
       ? ''
-      : found.length
-        ? `${found.length} ${found.length === 1 ? 'match' : 'matches'}${found.length > RESULTS_MAX ? `, showing the first ${RESULTS_MAX}` : ''}`
+      : total
+        ? `${total} ${total === 1 ? 'match' : 'matches'}${found.length > RESULTS_MAX ? `, showing the first ${RESULTS_MAX} pages` : ''}`
         : 'Nothing matches that yet. Try another word, or pick an area below.';
   };
   input.addEventListener('input', show);
@@ -282,7 +292,7 @@ function builtCard(doc, model) {
   );
 }
 
-function glossary(doc, model, entries) {
+function glossary(doc, model, entries, ctx) {
   if (!entries?.length) return null;
   const panel = el(
     'div',
@@ -301,6 +311,19 @@ function glossary(doc, model, entries) {
       doc
     )
   );
+  const holder = el('div', { class: 'guide-terms__chips', children: chips }, doc);
+
+  /**
+   * The meaning opens right under the row of the chip that was tapped, not
+   * after the whole cloud: on a phone the end of the cloud is off the screen,
+   * and the tap would seem to do nothing.
+   */
+  const placeUnder = (index) => {
+    const top = chips[index].offsetTop;
+    let last = index;
+    while (last + 1 < chips.length && chips[last + 1].offsetTop === top) last += 1;
+    holder.insertBefore(panel, chips[last + 1] ?? null);
+  };
 
   chips.forEach((chip, i) => {
     chip.addEventListener('click', () => {
@@ -329,7 +352,10 @@ function glossary(doc, model, entries) {
             )
           : null
       );
+      panel.hidden = true;
+      placeUnder(i);
       panel.hidden = false;
+      panel.scrollIntoView?.({ block: 'nearest', behavior: ctx?.reducedMotion ? 'auto' : 'smooth' });
     });
   });
 
@@ -338,11 +364,7 @@ function glossary(doc, model, entries) {
     {
       class: 'guide-terms',
       attrs: { 'aria-labelledby': 'guide-terms-title' },
-      children: [
-        sectionTitle(doc, 'Words you will see', 'guide-terms-title'),
-        el('div', { class: 'guide-terms__chips', children: chips }, doc),
-        panel,
-      ],
+      children: [sectionTitle(doc, 'Words you will see', 'guide-terms-title'), holder],
     },
     doc
   );
@@ -395,7 +417,7 @@ function landing(target, model, ctx) {
         doc
       ),
       builtCard(doc, model),
-      glossary(doc, model, root.glossary),
+      glossary(doc, model, root.glossary, ctx),
       footer(doc, {
         extra: [
           guideLink(
@@ -440,7 +462,9 @@ function siblings(doc, model, node) {
           'ul',
           {
             class: 'guide-rows guide-rows--compact',
-            children: others.map((n, index) => rowLink(doc, model, n, { index })),
+            children: others.map((n, index) =>
+              rowLink(doc, model, n, { index, showTrail: false })
+            ),
           },
           doc
         ),
@@ -464,7 +488,7 @@ function node(target, model, ctx) {
   const parts = isSection
     ? [
         pageHead(doc, model, shown, { chips: statusChips(doc, model, shown) }),
-        flowStrip(doc, shown, ctx),
+        flowStrip(doc, model, shown, ctx),
         // The way down comes first; the house model is the second way in,
         // for "where in the flat is that?".
         kids.length
@@ -485,7 +509,7 @@ function node(target, model, ctx) {
         pageHead(doc, model, shown, { chips: statusChips(doc, model, shown, { freshness: true }) }),
         actions(doc, shown),
         glance(doc, model, shown),
-        flowStrip(doc, shown, ctx),
+        flowStrip(doc, model, shown, ctx),
         prose,
         kids.length ? cardGrid(doc, model, kids) : null,
         siblings(doc, model, shown),
@@ -550,6 +574,102 @@ function printButton(doc) {
   return button;
 }
 
+/** The numbers to ring: an emergency page's `tel:` links, as plain call links. */
+function callLinks(doc, node) {
+  const calls = (node.links ?? []).filter((link) => String(link.url).startsWith('tel:'));
+  if (!calls.length) return null;
+  return el(
+    'p',
+    {
+      class: 'guide-first__calls',
+      children: calls.map((link) =>
+        el(
+          'a',
+          {
+            class: 'guide-button guide-call',
+            attrs: { href: link.url },
+            children: [drawIcon(doc, 'phone'), el('span', { text: link.label }, doc)],
+          },
+          doc
+        )
+      ),
+    },
+    doc
+  );
+}
+
+/**
+ * What to do first, written out under the page's title: its own `steps` list,
+ * else the start of its text (up to the first heading or callout). The page is
+ * for a bad moment, and on paper a link says nothing, so the steps are here.
+ */
+function firstThings(doc, model, node) {
+  const body = model.bodyOf(node.path);
+  const text = body ? firstSteps(body) : '';
+  const written = node.steps?.length
+    ? el(
+        'ol',
+        {
+          class: 'guide-first__list',
+          children: node.steps.map((step) => el('li', { text: step }, doc)),
+        },
+        doc
+      )
+    : text
+      ? renderMarkdown(text, { model, doc })
+      : null;
+  const calls = callLinks(doc, node);
+  if (!written && !calls) return null;
+  return el(
+    'div',
+    { class: 'guide-first', children: [written, calls].filter(Boolean) },
+    doc
+  );
+}
+
+function emergencyGroups(doc, model, groups) {
+  return groups.map(([area, nodes]) =>
+    el(
+      'section',
+      {
+        class: 'guide-group',
+        attrs: { 'data-hue': hueOf(model, area) },
+        children: [
+          el(
+            'h2',
+            {
+              class: 'guide-group__title',
+              children: [
+                el(
+                  'span',
+                  { class: 'guide-tile guide-tile--tiny', children: [drawIcon(doc, area?.icon)] },
+                  doc
+                ),
+                el('span', { text: area?.path ? area.title : 'General' }, doc),
+              ],
+            },
+            doc
+          ),
+          el(
+            'ul',
+            {
+              class: 'guide-rows guide-rows--emergency',
+              children: nodes.map((node, index) => {
+                const row = rowLink(doc, model, node, { index });
+                const steps = firstThings(doc, model, node);
+                if (steps) row.appendChild(steps);
+                return row;
+              }),
+            },
+            doc
+          ),
+        ],
+      },
+      doc
+    )
+  );
+}
+
 function emergency(target, model, ctx) {
   const doc = ctx.documentRef;
   const groups = byArea(model, model.emergencyNodes());
@@ -561,11 +681,11 @@ function emergency(target, model, ctx) {
         'lifebuoy',
         'clay',
         'Something wrong right now?',
-        'The pages to open first. Each one says what to do.',
+        'What to do first, for each thing. Print this page and keep it somewhere you can find it.',
         printButton(doc)
       ),
       ...(groups.length
-        ? areaGroups(doc, model, groups)
+        ? emergencyGroups(doc, model, groups)
         : [
             el(
               'p',
@@ -577,6 +697,73 @@ function emergency(target, model, ctx) {
     ])
   );
   armZoom(target, ctx);
+}
+
+/** What the server said about a note it could not fully read, in plain words. */
+const NOTICE_WORDS = {
+  FRONT_MATTER_INVALID: 'The settings at the top could not be read, so the page lost them',
+  FRONT_MATTER_REFUSED: 'The settings at the top use something the guide does not accept',
+  UNKNOWN_KEY: 'A setting the guide does not know, so it was left out',
+  ROOT_ONLY_KEY: 'A setting that only works on Start here',
+  INVALID_VALUE: 'A setting with a value the guide cannot use',
+  TOO_LARGE: 'Too big to show',
+  TOO_DEEP: 'Folders nested too deeply',
+  TOO_MANY_NODES: 'More pages than the guide can hold',
+  TOO_MANY_NOTICES: 'More problems than are listed here',
+  INVALID_SLUG: 'A name the guide cannot turn into a web address',
+  RESERVED_SLUG: 'A name the guide keeps for itself',
+  SLUG_COLLISION: 'Another page already has this address',
+  CHECK_INVALID: 'A live check that could not be set up',
+};
+
+const KEY_NOTICES = new Set(['UNKNOWN_KEY', 'ROOT_ONLY_KEY', 'INVALID_VALUE']);
+
+/**
+ * Notes the guide could not read properly: the problem and the file, never a
+ * value. Without this, a broken note silently loses its title and settings and
+ * the only trace is in the server log.
+ */
+function noticesSection(doc, model) {
+  const notices = (model.index?.notices ?? []).filter((n) => n && typeof n.code === 'string');
+  if (!notices.length) return null;
+  return el(
+    'section',
+    {
+      class: 'guide-notices',
+      attrs: { 'aria-labelledby': 'guide-notices-title' },
+      children: [
+        sectionTitle(doc, 'Notes the guide could not read properly', 'guide-notices-title'),
+        el(
+          'ul',
+          {
+            class: 'guide-notices__list',
+            children: notices.map((n) =>
+              el(
+                'li',
+                {
+                  class: 'guide-notice',
+                  children: [
+                    el(
+                      'span',
+                      { class: 'guide-notice__what', text: NOTICE_WORDS[n.code] ?? n.code },
+                      doc
+                    ),
+                    n.source ? el('code', { class: 'guide-notice__file', text: n.source }, doc) : null,
+                    KEY_NOTICES.has(n.code) && n.detail
+                      ? el('code', { class: 'guide-notice__key', text: n.detail }, doc)
+                      : null,
+                  ],
+                },
+                doc
+              )
+            ),
+          },
+          doc
+        ),
+      ],
+    },
+    doc
+  );
 }
 
 function gaps(target, model, ctx) {
@@ -596,10 +783,16 @@ function gaps(target, model, ctx) {
           : 'Nothing is waiting to be filled in.'
       ),
       ...(groups.length
-        ? areaGroups(doc, model, groups, (n) =>
-            el('span', { class: 'guide-chip guide-chip--gap', text: `${n.gaps} to fill in` }, doc)
+        ? areaGroups(
+            doc,
+            model,
+            groups,
+            (n) =>
+              el('span', { class: 'guide-chip guide-chip--gap', text: `${n.gaps} to fill in` }, doc),
+            { noteBelow: true }
           )
         : []),
+      noticesSection(doc, model),
       footer(doc),
     ])
   );

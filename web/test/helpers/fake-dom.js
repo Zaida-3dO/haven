@@ -178,6 +178,16 @@ class FakeElement {
     return child;
   }
 
+  /** Put `child` before `ref` (at the end when `ref` is null), moving it if needed. */
+  insertBefore(child, ref) {
+    if (!ref) return this.appendChild(child);
+    this.appendChild(child);
+    this.children.pop();
+    const at = this.children.indexOf(ref);
+    this.children.splice(at < 0 ? this.children.length : at, 0, child);
+    return child;
+  }
+
   /** Variadic sibling of `appendChild`, which the widget elements use. */
   append(...nodes) {
     for (const node of nodes) this.appendChild(node);

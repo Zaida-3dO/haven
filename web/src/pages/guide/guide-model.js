@@ -100,6 +100,47 @@ export function drift(node, live) {
   return 'none';
 }
 
+const HEADING_RE = /^\s{0,3}#{1,6}\s/;
+const CALLOUT_RE = /^\s*>\s*\[!/;
+const QUOTED_RE = /^\s*>/;
+const FENCE_RE = /^\s*(```|~~~)/;
+const STEPS_MAX_LINES = 40;
+
+/**
+ * The first things to do on a page, as Markdown: its text up to the first
+ * heading or the first callout. A page that opens with a callout gives that
+ * callout, and one that opens with a heading gives what sits under it.
+ */
+export function firstSteps(body) {
+  const lines = String(body ?? '')
+    .replace(/\r/g, '')
+    .split('\n');
+
+  let at = 0;
+  while (at < lines.length && !lines[at].trim()) at += 1;
+  if (HEADING_RE.test(lines[at] ?? '')) at += 1;
+
+  const out = [];
+  let fenced = false;
+  let callout = false;
+  for (; at < lines.length && out.length < STEPS_MAX_LINES; at += 1) {
+    const line = lines[at];
+    if (FENCE_RE.test(line)) fenced = !fenced;
+    if (!fenced) {
+      if (HEADING_RE.test(line)) break;
+      if (CALLOUT_RE.test(line)) {
+        if (out.some((l) => l.trim())) break;
+        callout = true;
+      } else if (callout && !QUOTED_RE.test(line)) {
+        // A callout we opened with ends at the first line that is not quoted.
+        break;
+      }
+    }
+    out.push(line);
+  }
+  return out.join('\n').trim();
+}
+
 /** The text a search result shows under a title: where in the guide it sits. */
 function trail(titles) {
   return titles.join(' › ');
@@ -110,7 +151,13 @@ function trail(titles) {
  *
  * @param {{ index: object, page?: object|null, live?: object|null, now?: number }} input
  */
-export function createGuideModel({ index, page = null, live = null, now = Date.now() }) {
+export function createGuideModel({
+  index,
+  page = null,
+  live = null,
+  bodies = null,
+  now = Date.now(),
+}) {
   const root = index?.root ?? null;
   const byPath = new Map();
   const byName = new Map();
@@ -166,6 +213,9 @@ export function createGuideModel({ index, page = null, live = null, now = Date.n
     drift: (node) => drift(node, live),
     liveState: (node) => liveState(node, live),
     reviewMonths,
+
+    /** The loaded Markdown of a page, when the route asked for it (the emergency list). */
+    bodyOf: (path) => (bodies && Object.hasOwn(bodies, path) ? bodies[path] : null),
 
     /** Every node that runs on a given map node, in tree order. */
     servicesOn: (mapNodeId) => nodes.filter((node) => node.runsOn === mapNodeId),

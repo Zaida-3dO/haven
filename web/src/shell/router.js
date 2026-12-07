@@ -178,6 +178,45 @@ export function createRouter({
   /** The scheduler tasks the current page registered, so leaving can cancel them. */
   const polls = new Map();
 
+  // ── Scroll ───────────────────────────────────────────────────────────────
+  // Above 1024px the page does not scroll: `#haven-chrome` does. Below it, the
+  // window does. Both are read, reset and restored together, so a move to a new
+  // view starts at the top and Back/Forward return to where the reader was.
+
+  /** Each history entry's scroll offsets, keyed by the id the router gave it. */
+  const scrolls = new Map();
+  let entryCounter = 0;
+  /** The entry on screen. The first one has no state, hence no id of its own. */
+  let entryId = target.history?.state?.id ?? 'start';
+  let navigationKind = 'load';
+
+  const scroller = () =>
+    pageRoot.closest?.('#haven-chrome') ?? documentRef?.getElementById?.('haven-chrome') ?? null;
+
+  const readScroll = () => ({ y: target.scrollY ?? 0, chrome: scroller()?.scrollTop ?? 0 });
+
+  const writeScroll = ({ y, chrome }) => {
+    target.scrollTo?.(0, y);
+    const column = scroller();
+    if (column) column.scrollTop = chrome;
+  };
+
+  const scrollToTop = () => writeScroll({ y: 0, chrome: 0 });
+
+  const onScroll = () => scrolls.set(entryId, readScroll());
+
+  /**
+   * Where Back or Forward is returning to, read when the move starts: the
+   * swap that follows shrinks the page, and the browser's clamping of the
+   * offset would otherwise overwrite what was saved before it is used.
+   */
+  let returnTo = null;
+
+  if (target.history && 'scrollRestoration' in target.history) {
+    // The browser restores before the page has drawn; the router does it after.
+    target.history.scrollRestoration = 'manual';
+  }
+
   const cancelPolls = () => {
     for (const cancel of [...polls.values()]) cancel();
     polls.clear();
@@ -248,6 +287,14 @@ export function createRouter({
       documentRef,
       route: pageRoute,
       navigate: (to, options) => navigate(to, options),
+      /** 'load' (first paint), 'push' (a link) or 'pop' (Back and Forward). */
+      navigation: navigationKind,
+      restoreScroll: () => {
+        if (returnTo && route === pageRoute) writeScroll(returnTo);
+      },
+      /** The path of the entry before this one, when the router made this entry. */
+      previousPath: () => target.history?.state?.prev ?? null,
+      back: () => target.history?.back?.(),
       // A page that loads or updates asynchronously calls this once its new view
       // is on screen: focus belongs on the NEW heading, not the one about to be
       // replaced. It does nothing on the first load.
@@ -454,8 +501,14 @@ export function createRouter({
   const writeUrl = (url, replace) => {
     const history = target.history;
     if (history?.pushState) {
-      if (replace) history.replaceState(null, '', url);
-      else history.pushState(null, '', url);
+      const prev = `${target.location?.pathname ?? '/'}`;
+      if (replace) {
+        history.replaceState({ id: entryId, prev: history.state?.prev ?? null }, '', url);
+      } else {
+        entryCounter += 1;
+        entryId = `e${entryCounter}`;
+        history.pushState({ id: entryId, prev }, '', url);
+      }
     } else if (target.location) {
       // A bare location (a test, a `file://` preview): the best available.
       target.location.pathname = url;
@@ -463,7 +516,9 @@ export function createRouter({
     }
   };
 
-  const apply = ({ announce = false } = {}) => {
+  const apply = ({ announce = false, kind = 'load' } = {}) => {
+    navigationKind = kind;
+    returnTo = kind === 'pop' ? (scrolls.get(entryId) ?? null) : null;
     let next = parseRoute(target.location, { pages });
 
     if (next.legacy) {
@@ -487,6 +542,8 @@ export function createRouter({
     const asynchronous =
       page && (typeof page.load === 'function' || typeof page.update === 'function');
     if (announce && !asynchronous) moveFocus();
+    // A page that draws later calls `ctx.restoreScroll` once it has.
+    if (returnTo) writeScroll(returnTo);
   };
 
   /**
@@ -506,14 +563,18 @@ export function createRouter({
 
     const here = `${target.location?.pathname ?? '/'}${target.location?.search ?? ''}`;
     writeUrl(url, replace || url === here);
-    apply({ announce: true });
-    // A forward navigation starts at the top of the new view. Back and forward
-    // (popstate) are left to the browser.
-    if (!replace) target.scrollTo?.(0, 0);
+    apply({ announce: true, kind: 'push' });
+    // A forward navigation starts at the top of the new view, on the element
+    // that scrolls (the column on a desktop, the window on a phone). Back and
+    // Forward restore what that entry had instead (`restoreScroll`).
+    if (!replace) scrollToTop();
     return true;
   };
 
-  const onPopState = () => apply({ announce: true });
+  const onPopState = () => {
+    entryId = target.history?.state?.id ?? 'start';
+    apply({ announce: true, kind: 'pop' });
+  };
 
   const onHashChange = () => {
     const next = parseRoute(target.location, { pages });
@@ -555,6 +616,9 @@ export function createRouter({
     navigate(href);
   };
 
+  // Scroll events do not bubble, so one capture listener sees the window and
+  // the column alike.
+  documentRef?.addEventListener?.('scroll', onScroll, true);
   target.addEventListener?.('popstate', onPopState);
   target.addEventListener?.('hashchange', onHashChange);
   documentRef?.addEventListener?.('click', onClick);
@@ -572,6 +636,7 @@ export function createRouter({
       // Nothing in flight should render into a torn-down router.
       renderToken += 1;
       cancelPolls();
+      documentRef?.removeEventListener?.('scroll', onScroll, true);
       target.removeEventListener?.('popstate', onPopState);
       target.removeEventListener?.('hashchange', onHashChange);
       documentRef?.removeEventListener?.('click', onClick);

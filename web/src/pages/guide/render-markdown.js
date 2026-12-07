@@ -245,6 +245,7 @@ function renderList(block, ctx) {
 
 function renderTable(block, ctx) {
   const { doc } = ctx;
+  const labels = block.header.map((cell) => plainText(cell).trim());
   const head = el(
     'thead',
     {
@@ -268,7 +269,16 @@ function renderTable(block, ctx) {
       children: block.rows.map((row) =>
         el(
           'tr',
-          { children: row.map((cell) => el('td', { children: renderInline(cell, ctx) }, doc)) },
+          {
+            children: row.map((cell, at) =>
+              // The column's name rides on each cell, so a phone can stack the row.
+              el(
+                'td',
+                { children: renderInline(cell, ctx), attrs: { 'data-label': labels[at] || null } },
+                doc
+              )
+            ),
+          },
           doc
         )
       ),

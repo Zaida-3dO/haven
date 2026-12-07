@@ -64,23 +64,51 @@ async function modules() {
   return mods;
 }
 
+/** The most emergency pages whose first steps one page will fetch. */
+const EMERGENCY_BODIES_MAX = 30;
+
+/**
+ * The text of each emergency page, by path, for the emergency view to show the
+ * first steps inline. A page that fails to load is simply left out: the page
+ * still lists it, with its link.
+ */
+async function emergencyBodies(m, index) {
+  const wanted = m
+    .createGuideModel({ index })
+    .emergencyNodes()
+    .filter((node) => !node.steps?.length)
+    .slice(0, EMERGENCY_BODIES_MAX);
+  const pages = await Promise.all(wanted.map((node) => m.api.page(node.path).catch(() => null)));
+  const bodies = {};
+  wanted.forEach((node, i) => {
+    if (typeof pages[i]?.body === 'string') bodies[node.path] = pages[i].body;
+  });
+  return bodies;
+}
+
 /** Everything a route needs, as plain data: `{ view, index, page }`. */
 async function resolve(route) {
   const m = await modules();
 
   const stale = !state.index || Date.now() - state.indexAt > INDEX_MAX_AGE_MS;
-  const [index, live] = await Promise.all([stale ? m.api.index() : state.index, m.api.live()]);
+  const index = stale ? await m.api.index() : state.index;
   if (stale) {
     state.index = index;
     state.indexAt = Date.now();
   }
-  if (live) state.live = live;
+  // The live marks are decoration: the page draws without them and they fill
+  // in through `onLive` when they land, so a cold server never holds the first
+  // paint (it can spend several seconds probing).
+  void refreshLive();
 
   if (index?.configured === false) return { view: 'notConfigured', index, page: null };
 
   const rest = route.rest ?? [];
   const first = rest[0] ?? '';
-  if (first === 'map' || first === 'emergency' || first === 'gaps') {
+  if (first === 'emergency') {
+    return { view: first, index, page: null, bodies: await emergencyBodies(m, index) };
+  }
+  if (first === 'map' || first === 'gaps') {
     return { view: first, index, page: null };
   }
   if (rest.length === 0) return { view: 'landing', index, page: null };
@@ -107,6 +135,7 @@ function show(body, ctx, data) {
   const model = mods.createGuideModel({
     index: data.index,
     page: data.page,
+    bodies: data.bodies,
     live: state.live,
   });
   current = { body, ctx, data, model };
@@ -142,15 +171,30 @@ function liveSignature(live) {
   return `${states(live?.checks)}|${states(live?.links)}`;
 }
 
-/** The poll: re-read the live states and redraw only if one changed. */
+/** One read at a time: a route change while a probe is out reuses it. */
+let liveRead = null;
+
+/**
+ * Re-read the live states; when one changed, patch what is on screen. Also the
+ * first read after a route resolves, which has nothing on screen to patch yet.
+ */
 async function refreshLive() {
-  if (!mods || !current) return;
-  const live = await mods.api.live();
+  if (!mods) return;
+  liveRead ??= mods.api.live().finally(() => {
+    liveRead = null;
+  });
+  const live = await liveRead;
   if (!live || liveSignature(live) === liveSignature(state.live)) return;
 
   state.live = live;
+  if (!current) return;
   const { body, ctx, data } = current;
-  const model = mods.createGuideModel({ index: data.index, page: data.page, live });
+  const model = mods.createGuideModel({
+    index: data.index,
+    page: data.page,
+    bodies: data.bodies,
+    live,
+  });
   current = { body, ctx, data, model };
   if (mods.onLive) mods.onLive(body, model, ctx);
   else mods.views[data.view](body, model, ctx);
@@ -162,6 +206,7 @@ export function resetGuideState() {
   state.indexAt = 0;
   state.live = null;
   current = null;
+  liveRead = null;
   updateToken = 0;
   mods = null;
 }
@@ -192,6 +237,8 @@ export const guidePage = {
     }
     show(body, ctx, ctx.data);
     ctx.focusRoute?.();
+    // Back and Forward: the page is drawn, so the reader can be put back.
+    ctx.restoreScroll?.();
   },
 
   update(body, ctx) {

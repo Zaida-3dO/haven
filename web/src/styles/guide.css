@@ -294,7 +294,15 @@
 .guide-bar__trail li {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
+  max-width: 100%;
   min-width: 0;
+  white-space: nowrap;
+}
+
+/* The last crumb gives way (with an ellipsis) before it would break the line. */
+.guide-bar__trail li:last-child {
+  flex: 0 1 auto;
 }
 
 .guide-bar__trail li + li::before {
@@ -307,6 +315,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  white-space: nowrap;
   padding: 0 var(--haven-space-1);
   color: var(--haven-fg-secondary);
   text-decoration: none;
@@ -538,6 +547,36 @@
   line-clamp: 2;
 }
 
+@media (max-width: 520px) {
+  .guide-card__subtitle {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+
+/* What a bill costs, with how often under it: right-aligned, so a column of
+   cards reads as a column of figures. */
+.guide-figure {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  text-align: right;
+  line-height: 1.3;
+}
+
+.guide-figure__amount {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.guide-figure__cadence {
+  color: var(--haven-fg-secondary);
+  font-size: 14px;
+}
+
 .guide-card__meta {
   display: flex;
   flex-wrap: wrap;
@@ -668,9 +707,23 @@
 }
 
 .guide-terms__panel {
+  flex: 1 0 100%;
   max-width: 44rem;
-  margin-top: var(--haven-space-3);
+  margin: var(--haven-space-1) 0;
+  scroll-margin-block: var(--haven-space-4);
   padding: var(--haven-space-4);
+  border-left: 3px solid var(--guide-link);
+  border-radius: var(--haven-radius-sm);
+  background: var(--haven-bg-elevated);
+}
+
+.guide-terms__panel[hidden] {
+  display: none;
+}
+
+.guide-term-result__box {
+  flex: 1 1 auto;
+  padding: var(--haven-space-3) var(--haven-space-4);
   border-left: 3px solid var(--guide-link);
   border-radius: var(--haven-radius-sm);
   background: var(--haven-bg-elevated);
@@ -796,7 +849,7 @@
 .guide-chips--compact .guide-chip {
   min-height: 24px;
   padding: 0 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .guide-chip .guide-icon {
@@ -850,7 +903,14 @@
   border-color: color-mix(in oklab, var(--haven-warn) 70%, var(--haven-border));
   background: transparent;
   color: var(--haven-fg-secondary);
-  font-size: 13px;
+  font-size: 14px;
+}
+
+/* "Nothing listed yet" is not a state: plain words, no dot. */
+.guide-chip--none {
+  border-style: solid;
+  background: transparent;
+  color: var(--haven-fg-secondary);
 }
 
 .guide-badge {
@@ -960,6 +1020,32 @@
   font-weight: 500;
 }
 
+.guide-glance__figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--haven-space-1) var(--haven-space-3);
+}
+
+.guide-glance__figure strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.guide-glance__figure span {
+  color: var(--haven-fg-secondary);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.guide-admin-link {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--haven-fg-secondary);
+  font-size: 15px;
+}
+
 @media (max-width: 520px) {
   .guide-glance__row {
     grid-template-columns: 1fr;
@@ -968,6 +1054,21 @@
 }
 
 /* ── Flow: where the money goes ───────────────────────────────────────── */
+
+.guide-flow-box .guide-flow + .guide-flow {
+  margin-top: var(--haven-space-4);
+}
+
+.guide--d a.guide-flow__open {
+  color: inherit;
+  text-decoration: none;
+}
+
+.guide--d a.guide-flow__open .guide-flow__name {
+  text-decoration: underline;
+  text-decoration-color: var(--guide-link);
+  text-underline-offset: 3px;
+}
 
 .guide-flow-box {
   max-width: 52rem;
@@ -1191,6 +1292,83 @@
   font-size: 14px;
 }
 
+/* The emergency page: each page's first steps sit under its title, in full. */
+.guide--emergency .guide-rows--emergency {
+  grid-template-columns: 1fr;
+}
+
+.guide--emergency .guide-rows__item {
+  flex-direction: column;
+  gap: var(--haven-space-2);
+}
+
+.guide--emergency .guide-row__subtitle {
+  display: block;
+  overflow: visible;
+}
+
+.guide-first {
+  margin: 0 0 var(--haven-space-2);
+  padding: var(--haven-space-3) var(--haven-space-4);
+  border-left: 3px solid var(--guide-hue);
+  border-radius: var(--haven-radius-sm);
+  background: var(--haven-surface);
+}
+
+.guide-first .guide-prose > :first-child,
+.guide-first__list {
+  margin-top: 0;
+}
+
+.guide-first .guide-prose > :last-child,
+.guide-first__list {
+  margin-bottom: 0;
+}
+
+.guide-first__list {
+  padding-left: 1.4em;
+}
+
+.guide-first__calls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--haven-space-2);
+  margin: var(--haven-space-3) 0 0;
+}
+
+.guide-first .guide-call {
+  min-height: 44px;
+}
+
+.guide-notices {
+  margin-top: var(--haven-space-6);
+}
+
+.guide-notices__list {
+  display: grid;
+  gap: var(--haven-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--haven-space-1) var(--haven-space-3);
+  padding: var(--haven-space-2) var(--haven-space-3);
+  border: 1px dashed color-mix(in oklab, var(--haven-warn) 60%, var(--haven-border));
+  border-radius: var(--haven-radius-sm);
+}
+
+.guide-notice__file,
+.guide-notice__key {
+  overflow-wrap: anywhere;
+  color: var(--haven-fg-secondary);
+  font-size: 14px;
+}
+
 .guide-group + .guide-group {
   margin-top: var(--haven-space-6);
 }
@@ -1274,6 +1452,7 @@
 }
 
 .guide-pin {
+  position: relative;
   display: grid;
   place-items: center;
   width: 36px;
@@ -1284,6 +1463,17 @@
   box-shadow: var(--guide-card-shadow);
   color: var(--haven-fg);
   pointer-events: auto;
+}
+
+/* The drawing stays small; the part that answers a finger is 44px square. */
+.guide-pin::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
 }
 
 .guide-pin .guide-icon {
@@ -1571,6 +1761,10 @@
 }
 
 .guide-machine__peer {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--haven-space-1);
   color: var(--guide-link) !important;
   font-weight: 600;
   text-decoration: underline;
@@ -1694,9 +1888,15 @@
   height: 20px;
 }
 
-@media (max-width: 480px) {
+/* A book on its own is a riddle: the word stays whenever there is room for it. */
+.haven-header__guide {
+  min-height: 44px;
+}
+
+@media (max-width: 359px) {
   .haven-header__guide-icon {
-    min-width: 0;
+    min-width: 44px;
+    justify-content: center;
   }
 }
 
@@ -1740,6 +1940,20 @@
 
 .guide-pin:hover {
   transform: translateY(-3px);
+}
+
+/* The Haven bar is named by motion.js for the length of a zoom, so it stays
+   put instead of cross-fading with itself (the clock and profile doubled). */
+::view-transition-group(haven-header) {
+  animation: none;
+}
+
+::view-transition-old(haven-header) {
+  display: none;
+}
+
+::view-transition-new(haven-header) {
+  animation: none;
 }
 
 /* 1. Zoom between levels (View Transitions). The card you clicked becomes
@@ -1896,9 +2110,114 @@
   }
 }
 
+/* ── Phones ───────────────────────────────────────────────────────────── */
+
+@media (max-width: 480px) {
+  /* A table of three thin columns is unreadable; each row becomes a small card
+     with the column name over each value. */
+  .guide-table table,
+  .guide-table tbody,
+  .guide-table tr,
+  .guide-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .guide-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .guide-table tr {
+    margin: 0 0 var(--haven-space-3);
+    padding: var(--haven-space-1) var(--haven-space-3);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+  }
+
+  .guide-table td {
+    padding: var(--haven-space-2) 0;
+    border-bottom: 1px solid var(--haven-border);
+  }
+
+  .guide-table td:last-child {
+    border-bottom: 0;
+  }
+
+  .guide-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--haven-fg-secondary);
+    font-size: 14px;
+  }
+
+  /* A gap inside a cell wraps like text; it does not squeeze into a blob. */
+  .guide--d .guide-gap {
+    display: inline;
+    border-radius: var(--haven-radius-sm);
+  }
+}
+
+.guide--gaps .guide-row__words .guide-chip {
+  align-self: flex-start;
+  margin-top: var(--haven-space-1);
+}
+
 /* ── Print: the emergency page, "if someone is away" and item pages ───── */
 
 @media print {
+  /* The page is the guide and nothing else: no Haven bar, no sidebar, and above
+     all not the dashboard grid, which the screen hides with the `hidden`
+     attribute and print would otherwise bring back. Paper is white with black
+     text, whatever theme is on screen. */
+  .haven-header,
+  .haven-sidebar,
+  .grid-stack,
+  [hidden] {
+    display: none !important;
+  }
+
+  :root:root:root {
+    --haven-fg: #000;
+    --haven-fg-secondary: #222;
+    --haven-muted: #444;
+    --haven-bg: #fff;
+    --haven-surface: #fff;
+    --haven-bg-elevated: #fff;
+    --haven-border: #888;
+    --haven-accent: #000;
+    --haven-warn: #6b3f00;
+    --haven-bad: #8a0000;
+    --guide-link: #000;
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .haven-layout {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .haven-layout > #haven-chrome {
+    height: auto;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .haven-page {
+    max-width: none;
+    padding: 0;
+  }
+
   .guide-bar,
   .guide-search,
   .guide-print,
@@ -1941,16 +2260,27 @@
     break-inside: avoid;
   }
 
-  .guide-row__subtitle {
+  /* Everything is written out: no clamped lines, every step in full. */
+  .guide-row__subtitle,
+  .guide-card__subtitle {
+    display: block;
+    overflow: visible;
     white-space: normal;
   }
 
-  .guide--d a[href^='/guide']::after {
-    content: ' (' attr(href) ')';
-    color: #444;
-    font-size: 12px;
+  .guide-first {
+    break-inside: avoid;
+    border: 1px solid #888;
+    border-left-width: 3px;
   }
 
+  .guide--emergency .guide-rows__item {
+    display: block;
+    margin-bottom: var(--haven-space-4);
+    break-inside: avoid;
+  }
+
+  /* A web address on paper is only useful for an outside link. */
   .guide--d a[href^='http']::after {
     content: ' (' attr(href) ')';
     font-size: 12px;

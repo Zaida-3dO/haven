@@ -13,7 +13,7 @@
   align-items: center;
   gap: var(--haven-space-2);
   flex: 0 0 auto;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--haven-space-3);
   border-radius: var(--haven-radius-pill);
   color: var(--haven-fg-secondary);
@@ -30,20 +30,15 @@
 }
 
 .haven-header__guide-icon {
-  display: none;
+  display: inline-flex;
   font-weight: 700;
 }
 
-/* Below 480px the word goes and the glyph stays; the name is in aria-label. */
-@media (max-width: 480px) {
+/* Below 360px there is no room for the word; the glyph stays, and the name is
+   in aria-label. */
+@media (max-width: 359px) {
   .haven-header__guide-text {
     display: none;
-  }
-
-  .haven-header__guide-icon {
-    display: inline;
-    min-width: 40px;
-    text-align: center;
   }
 }
 

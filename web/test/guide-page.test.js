@@ -110,6 +110,8 @@ async function open(rest, routes) {
   const first = body.textContent;
   const data = await guidePage.load(ctx);
   guidePage.render(body, Object.assign(Object.create(ctx), { data, loading: false }));
+  // The live marks are not waited for; give them a moment to land.
+  await new Promise((resolve) => setTimeout(resolve, 5));
   return { body, polls, titles, data, first };
 }
 
@@ -189,8 +191,8 @@ test('a server with no guide says so, once', async () => {
   assert.match(body.textContent, /not set up yet/);
 });
 
-test('the map, emergency and gaps routes need no page fetch', async () => {
-  for (const view of ['map', 'emergency', 'gaps']) {
+test('the map and gaps routes need no page fetch', async () => {
+  for (const view of ['map', 'gaps']) {
     resetGuideState();
     const calls = stubFetch({ '/api/guide': index, '/api/guide/live': { checks: {}, links: {} } });
     const { ctx } = makeCtx([view]);
@@ -198,6 +200,62 @@ test('the map, emergency and gaps routes need no page fetch', async () => {
     assert.equal(data.view, view);
     assert.ok(!calls.some((c) => c.startsWith('/api/guide/page')), view);
   }
+});
+
+test('the emergency route reads the text of the emergency pages, and only those', async () => {
+  const emergencyIndex = structuredClone(index);
+  const [house] = emergencyIndex.root.children;
+  house.children = [
+    { ...water, emergency: true },
+    { ...water, path: 'house/bills/other', name: 'Other', title: 'Other', emergency: false },
+  ];
+  const calls = stubFetch({
+    '/api/guide': emergencyIndex,
+    '/api/guide/live': { checks: {}, links: {} },
+    '/api/guide/page': pageBody,
+  });
+  const { ctx } = makeCtx(['emergency']);
+  const data = await guidePage.load(ctx);
+
+  assert.equal(data.view, 'emergency');
+  assert.deepEqual(Object.keys(data.bodies), ['house/bills/water']);
+  assert.equal(calls.filter((c) => c.startsWith('/api/guide/page')).length, 1);
+
+  const body = new FakeElement('div');
+  guidePage.render(body, Object.assign(Object.create(ctx), { data, loading: false }));
+  assert.match(body.textContent, /Use the button/, 'the first steps are written out on the page');
+});
+
+test('the first paint does not wait for the live checks, which fill in when they land', async () => {
+  let release;
+  const slow = new Promise((resolve) => {
+    release = resolve;
+  });
+  const calls = stubFetch({ '/api/guide': index, '/api/guide/page': pageBody });
+  const quick = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).split('?')[0] !== '/api/guide/live') return quick(url, options);
+    calls.push(String(url));
+    await slow;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ checks: { 'water-check': { state: 'down' } }, links: {} }),
+    };
+  };
+
+  const { ctx } = makeCtx(['house', 'bills', 'water']);
+  const data = await guidePage.load(ctx);
+  assert.equal(data.view, 'node', 'load resolved while the probe was still out');
+
+  const body = new FakeElement('div');
+  guidePage.render(body, Object.assign(Object.create(ctx), { data, loading: false }));
+  assert.doesNotMatch(body.textContent, /Down/);
+
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.match(body.textContent, /Down/, 'the marks were patched in place when the answer landed');
+  assert.equal(calls.filter((c) => c === '/api/guide/live').length, 1, 'one probe, not one per call');
 });
 
 test('a failed load renders a retry notice, not a crash', async () => {

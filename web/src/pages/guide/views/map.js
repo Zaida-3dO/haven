@@ -437,9 +437,31 @@ function mapBar(doc, model, machine) {
   return topBar(doc, model, { extra: [up], here: machine.label });
 }
 
+/**
+ * "All machines" and the trail's "How it's built" lead back to the map. When
+ * the entry before this one IS the map, they go Back instead of pushing a new
+ * entry: otherwise the browser's Back button would zoom into the machine again.
+ */
+function armBack(target, ctx) {
+  target.guideMapCtx = ctx;
+  if (target.guideMapBackArmed) return;
+  target.guideMapBackArmed = true;
+  target.addEventListener('click', (event) => {
+    const live = target.guideMapCtx;
+    if (event.defaultPrevented || (event.button !== undefined && event.button !== 0)) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target?.closest?.('.guide-machine__back') ?? event.target?.closest?.('.guide-crumb');
+    if (link?.getAttribute?.('href') !== '/guide/map') return;
+    if (live?.previousPath?.() !== '/guide/map' || !live.back) return;
+    event.preventDefault();
+    live.back();
+  });
+}
+
 /** The map view: `(target, model, ctx)`, like every view. */
 export function map(target, model, ctx) {
   const doc = ctx.documentRef;
+  armBack(target, ctx);
   const machines = ordered(model.root?.mapNodes ?? []);
   const focusId = ctx.route?.rest?.[1] ?? null;
   const ids = machines.map((m) => m.id).join(' ');

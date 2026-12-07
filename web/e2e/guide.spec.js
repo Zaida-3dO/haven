@@ -59,11 +59,19 @@ test.describe('the Haven guide', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'The house' })).toBeVisible();
   });
 
-  test('an unknown guide path is a friendly page, not a blank one', async ({ page }) => {
-    const response = await page.goto('/guide/not/a/page');
-    // The shell is served (the client decides), and the client says so kindly.
-    expect(response?.status()).toBe(200);
-    await expect(page.getByText("That page isn't in the guide")).toBeVisible();
+  // The browser logs a failed request as a console error, and this one is the
+  // point of the test: the server answers 404 for a page that does not exist.
+  test.describe('a missing page', () => {
+    test.use({
+      allowedConsoleErrors: [/Failed to load resource: the server responded with a status of 404/],
+    });
+
+    test('is a friendly page, not a blank one', async ({ page }) => {
+      const response = await page.goto('/guide/not/a/page');
+      // The shell is served (the client decides), and the client says so kindly.
+      expect(response?.status()).toBe(200);
+      await expect(page.getByText("That page isn't in the guide")).toBeVisible();
+    });
   });
 
   test('the live map and the special views open', async ({ page }) => {
@@ -71,7 +79,7 @@ test.describe('the Haven guide', () => {
     await expect(page.getByRole('heading', { level: 1, name: "How it's built" })).toBeVisible();
 
     await page.goto('/guide/emergency');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Something wrong');
+    await expect(page.locator('#haven-page h1')).toContainText('Something wrong');
 
     await page.goto('/guide/gaps');
     await expect(page.getByRole('heading', { level: 1, name: 'Still to fill in' })).toBeVisible();
@@ -113,7 +121,7 @@ test.describe('the Haven guide', () => {
     await expect.poll(() => page.evaluate(() => window.__haven.searchUI !== undefined)).toBe(true);
 
     await page.keyboard.press('Control+k');
-    await page.getByRole('combobox').fill('Example Broker');
+    await page.getByRole('combobox', { name: 'Search the dashboard' }).fill('Example Broker');
     await expect(page.getByRole('option').first()).toContainText('Example Broker');
     await page.keyboard.press('Enter');
 

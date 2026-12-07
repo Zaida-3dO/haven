@@ -25,6 +25,12 @@ while IFS= read -r f; do
   note "Real config committed: $f — only config/*.example.json belongs in the repo."
 done < <(git ls-files 'config/*.json')
 
+# 1b. The real Haven guide. It is private content published to the deployment;
+#     only the fictional config/guide.example/ is allowed in the repo.
+while IFS= read -r f; do
+  note "Real guide content committed: $f — only config/guide.example/ belongs in the repo."
+done < <(git ls-files 'config/guide/*')
+
 # 2. Environment files. Only `.env.example` is allowed.
 while IFS= read -r f; do
   [ "$f" = ".env.example" ] && continue

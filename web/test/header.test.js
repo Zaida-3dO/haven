@@ -154,3 +154,35 @@ describe('the app header', () => {
     }
   });
 });
+
+describe('the guide link', () => {
+  test('is a real link to /guide, sitting between the search and the clock', () => {
+    const header = build();
+    const link = find(header, 'haven-header__guide');
+
+    assert.equal(link.tagName, 'A');
+    assert.equal(link.attributes.href, '/guide');
+
+    const order = header.el.children.map((child) => child.className);
+    assert.deepEqual(order.slice(0, 4), [
+      'haven-header__brand',
+      'haven-header__search',
+      'haven-header__guide',
+      'haven-header__status',
+    ]);
+  });
+
+  test('keeps its name in aria-label, because the word hides on a phone', () => {
+    const link = find(build(), 'haven-header__guide');
+    assert.equal(link.attributes['aria-label'], 'Haven guide');
+    assert.equal(find(build(), 'haven-header__guide-text').textContent, 'Guide');
+    assert.equal(find(build(), 'haven-header__guide-icon').attributes['aria-hidden'], 'true');
+  });
+
+  test('the target can be overridden', () => {
+    assert.equal(
+      find(build({ guideHref: '/page/guide' }), 'haven-header__guide').attributes.href,
+      '/page/guide'
+    );
+  });
+});

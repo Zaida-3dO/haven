@@ -29,6 +29,7 @@ cp config/settings.example.json config/settings.json
 | `HAVEN_DB_PATH` | `./data/haven.db` | SQLite file. `/data/haven.db` in Docker |
 | `HAVEN_ICON_DIR` | `./data/icons` | Uploaded app icons. On the data volume, never the repo |
 | `HAVEN_APPS_CONFIG` | `./config/apps.json` | App registry seed, read only when the registry is empty |
+| `HAVEN_GUIDE_DIR` | `./config/guide` | The Haven guide's content folder, read at request time. Absent is fine: `/guide` then says it is not set up. See [GUIDE-CONTENT.md](GUIDE-CONTENT.md) |
 | `HAVEN_INSTANCES_CONFIG` | `./config/instances.json` | Widget roster seed, read only when the roster is empty. Absent falls back to a built-in default roster |
 | `HAVEN_SECRET_KEY` | — | Encrypts widget credentials at rest. `openssl rand -base64 32` |
 | `HAVEN_VERSION` | `dev` | Reported by `/api/health`; set at image build |
@@ -223,6 +224,18 @@ not mount the Docker socket" line above) and writes this file on a timer.
 See `version-refresher/README.md` for how it works, and the "It was run BY
 HAND" history this replaces — the old dashboard's equivalent script was never
 actually scheduled.
+
+## `config/guide/`
+
+The Haven guide's content: Markdown notes with front matter, plus a server-only
+`_checks.yaml`. The folder is **gitignored**; `config/guide.example/` is a fictional
+household that shows every feature, and `scripts/check-no-secrets.sh` fails if anything
+under `config/guide/` is ever tracked. The whole format is in
+[GUIDE-CONTENT.md](GUIDE-CONTENT.md).
+
+It is re-read at request time (the folder's modification times are checked at most every
+five seconds), so publishing new notes needs no restart. The Home Assistant checks reuse
+`HAVEN_HA_URL` and `HAVEN_HA_TOKEN`; without them those checks read "Not checked".
 
 ## `config/settings.json`
 

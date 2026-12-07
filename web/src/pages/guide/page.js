@@ -156,6 +156,16 @@ async function refreshLive() {
   else mods.views[data.view](body, model, ctx);
 }
 
+/** Test seam: forget the cached tree, live states and loaded modules. */
+export function resetGuideState() {
+  state.index = null;
+  state.indexAt = 0;
+  state.live = null;
+  current = null;
+  updateToken = 0;
+  mods = null;
+}
+
 export const guidePage = {
   id: GUIDE_PAGE_ID,
   title: 'Haven guide',

@@ -461,6 +461,52 @@ First use: **Library Analytics**, which today is a full standalone page with its
 nav and refresh — so it becomes a subpage, optionally with a summary-tile widget on the home
 grid.
 
+**Routes are paths, not hash routes (decision reversed 7 Dec 2026).** This section first
+said pages live at `#/page/<id>`, on the reasoning that a path route needs the server and
+the reverse proxy to hand the shell to every unknown path, while a hash route needs neither.
+That reasoning was overtaken by the Haven guide (§6.10), whose pages are shared and
+bookmarked: `/guide/house/bills/water` is a better thing to share than
+`/#/guide/house/bills/water`. The server already falls back to `index.html` for any
+non-API path (and a test pins it), and the proxy was checked and passes deep paths through.
+So a page lives at `/page/<id>`, or at the top-level path it claims (`path: 'guide'`).
+`#widget-id` deep links on `/` are untouched, and an old `#/page/<id>` link is rewritten
+in place to the path, so old bookmarks keep working. A page definition may also say
+`header: false` (it draws its own), `layout: 'full'` (no sidebar) and `update(body, ctx)`
+(called instead of a re-render when only the sub-path changed, so a page can animate between
+levels). The page context gains `navigate`, `poll` (a task on the dashboard's scheduler,
+removed when the route leaves), `reducedMotion`, `setTitle` and `focusRoute`.
+
+The server's fallback is deliberately narrow: `GET` and `HEAD` only, nothing under `/api` or
+`/assets/`, and nothing whose last segment has a file extension. A missing script or image
+therefore 404s instead of being answered with HTML.
+
+### 6.10 The Haven guide
+A place at `/guide` that explains how a household runs: bills, recurring jobs, the smart home,
+the machines. **The engine is public and the content is private.** This repo ships the
+renderer, the API and a made-up household (`config/guide.example/`); the real notes are a
+folder the server reads at request time (`HAVEN_GUIDE_DIR`), never committed. The contract
+is `docs/GUIDE-CONTENT.md`.
+
+- **Content is notes.** Markdown with front matter, authored in Obsidian, so the same folder
+  is also the offline copy. The server reads only an allowlist of front-matter keys and the
+  client draws only a fixed Markdown subset, so a note cannot smuggle markup or a URL into
+  the page. The client has no `innerHTML` and a test (`no-markup-sinks.test.js`) covers
+  `web/src/pages/**` and `web/src/shell/**`, not just widgets.
+- **Live state is checked on the server.** A page can show whether a service is running, and
+  say so when that disagrees with what the guide expects. The apps widget probes from the
+  browser (§6.2), and that is correct for it: it asks "can **I** open this from here?". The
+  guide asks a different question, "is it running?", about things that are not in the apps
+  registry. Probing those from the browser would mean sending internal addresses to the
+  browser, which this design forbids. So the server runs the checks, by id, from a
+  `_checks.yaml` it alone reads, and `/api/guide/live` returns only states, never a URL,
+  host or entity id. Checks run when someone asks (cached 60 s; link checks a day) and never
+  on a timer, because the NAS has had overload trouble.
+- **Reachable, so readable.** Haven is not on the public internet, but anyone on the home
+  network can open it, a guest included. The guide therefore holds no secret and no account,
+  card or policy number; it says where each one lives instead.
+- **Zoom and the plain fallback.** The engine ships plain views; a designed set of views
+  replaces them by changing one import. Both meet the same seam (`views/plain.js`).
+
 ---
 
 ## 7. Edit mode vs view mode

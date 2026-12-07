@@ -35,6 +35,27 @@ The app registry deserves its own line: **`apps.json` is a map of your internal
 network.** Every service, every port, every internal hostname. It is arguably
 more sensitive than any single API key, and it's the one people forget.
 
+## The Haven guide
+
+The guide's content is private and lives outside the repo (`config/guide/`, gitignored; the
+check script fails on any tracked file there). Haven is not on the public internet, but a
+guest on the home network can open it, so the content holds **no secret and no account,
+card, policy, ID or passport number**: it says where each one lives instead.
+
+What the engine does about it:
+
+- The server copies an **allowlist** of front-matter keys; an unknown key (a stray
+  `password:`) is dropped and reported by name only.
+- Page paths are mapped through the scanned tree, never joined onto the filesystem, then
+  checked against the real path of the folder. `_checks.yaml`, dotfiles and anything that
+  is not a `.md` page or an allowlisted image are never served; a bad and a missing path
+  answer identically.
+- `/api/guide/live` returns states, never a URL, host, IP, port, entity id or upstream
+  error text, and a test fails if one appears.
+- The client draws Markdown through `createElement` and `textContent` only. Raw HTML is
+  shown as text, a link needs an allowed scheme, and a remote image is a link, so opening
+  the guide makes no request to a third party.
+
 ## What the repo does ship
 
 Examples only, with placeholder values:
@@ -42,6 +63,7 @@ Examples only, with placeholder values:
 - `.env.example` — every variable, all empty
 - `config/apps.example.json` — one fake app on `.invalid` hostnames
 - `config/settings.example.json` — non-secret defaults
+- `config/guide.example/` — a fictional household for the guide, `.invalid` hosts only
 
 `.invalid` is a reserved TLD that can never resolve ([RFC 2606]). Using it in
 examples means the secret check can flag *any* real address without false

@@ -66,6 +66,9 @@ const iconDir = join(scratch, 'icons');
 mkdirSync(iconDir, { recursive: true });
 process.env.HAVEN_ICON_DIR = iconDir;
 process.env.HAVEN_APPS_CONFIG = join(scratch, 'no-apps-seed.json');
+// The guide reads the made-up household that ships with the repo, so the suite
+// never depends on anyone's real content.
+process.env.HAVEN_GUIDE_DIR = join(repoRoot, 'config', 'guide.example');
 process.env.HAVEN_LOG_LEVEL = process.env.HAVEN_E2E_LOG_LEVEL ?? 'warn';
 process.env.HAVEN_VERSION = 'e2e';
 

@@ -342,7 +342,7 @@ function readWikilink(text, at) {
   if (target.toLowerCase().endsWith('.md')) target = target.slice(0, -3);
   if (target === '') return null;
 
-  return { target, label: label || rawTarget.trim() || target, end: close + 2 };
+  return { target, label: label || target, end: close + 2 };
 }
 
 /** `[label](url)` starting at the `[` at `at`; returns where each part ends. */
@@ -658,7 +658,7 @@ function parseBlocks(lines, depth) {
 }
 
 function quoteBlock(inner, depth) {
-  const marker = /^\[!([A-Za-z]{1,20})\][+-]?(?:[ \t]+(.*))?$/.exec(inner[0] ?? '');
+  const marker = /^\[!([A-Za-z][A-Za-z-]{0,19})\][+-]?(?:[ \t]+(.*))?$/.exec(inner[0] ?? '');
   if (!marker) return { type: 'quote', children: parseBlocks(inner, depth + 1) };
 
   const word = marker[1].toLowerCase();

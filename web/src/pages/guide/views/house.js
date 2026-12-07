@@ -32,7 +32,9 @@ export const ROOMS = Object.freeze([
     plan: [0, 105, 0, 75],
   },
   { id: 'kitchen', label: 'Kitchen', words: ['kitchen', 'dining'], plan: [105, 180, 0, 75] },
-  { id: 'bedroom', label: 'Bedroom', words: ['bed'], plan: [0, 70, 75, 140] },
+  // `nudge` moves a room's label and pins (as a share of the picture) when they
+  // would sit on top of a neighbour's: the bedroom's label met the hall's pins.
+  { id: 'bedroom', label: 'Bedroom', words: ['bed'], plan: [0, 70, 75, 140], nudge: [-5, 0] },
   {
     id: 'hall',
     label: 'Hall',
@@ -136,7 +138,8 @@ const LAYERS = houseLayers();
 function anchor(room) {
   const [x0, x1, y0, y1] = room.plan;
   const [sx, sy] = project([(x0 + x1) / 2, (y0 + y1) / 2, 0], ORIGIN);
-  return { left: (sx / W) * 100, top: (sy / H) * 100 };
+  const [dx, dy] = room.nudge ?? [0, 0];
+  return { left: (sx / W) * 100 + dx, top: (sy / H) * 100 + dy };
 }
 
 function picture(doc) {

@@ -124,11 +124,11 @@ test('pages contribute their title to the search index', () => {
   assert.equal(entry.title, 'Library Analytics');
   assert.equal(entry.subtitle, 'Items and watch time.');
   // The route, so a hit opens the page rather than scrolling to a tile.
-  assert.equal(entry.url, '#/page/library-analytics');
+  assert.equal(entry.url, '/page/library-analytics');
 });
 
-test('routeFor builds a hash route', () => {
-  assert.equal(routeFor('library-analytics'), '#/page/library-analytics');
+test('routeFor builds a path route', () => {
+  assert.equal(routeFor('library-analytics'), '/page/library-analytics');
 });
 
 // ── the DOM helpers ──────────────────────────────────────────────────────
@@ -320,4 +320,47 @@ test('the page definition is registrable as-is', () => {
   const pages = new PageRegistry();
   assert.doesNotThrow(() => pages.register(libraryAnalyticsPage));
   assert.equal(pages.get('library-analytics').title, 'Library Analytics');
+});
+
+// ── claimed paths and the new definition fields ──────────────────────────
+
+test('a page can claim a top-level path, and routeFor uses it', () => {
+  const pages = new PageRegistry();
+  pages.register({ ...PAGE, id: 'guide', path: 'guide', header: false, layout: 'full' });
+
+  const page = pages.get('guide');
+  assert.equal(page.path, 'guide');
+  assert.equal(page.header, false);
+  assert.equal(page.layout, 'full');
+  assert.equal(pages.getByPath('guide').id, 'guide');
+  assert.equal(pages.getByPath('nope'), null);
+  assert.equal(routeFor('guide', pages), '/guide');
+  assert.equal(pages.searchEntries()[0].url, '/guide');
+});
+
+test('a page without the new fields keeps the old defaults', () => {
+  const page = normalisePage(PAGE);
+  assert.equal(page.path, null);
+  assert.equal(page.header, true);
+  assert.equal(page.layout, 'default');
+  assert.equal(page.update, undefined);
+});
+
+test('a claimed path must be one segment and must not shadow the shell', () => {
+  for (const path of ['a/b', 'Guide', '', '-x', 'page', 'api', 'assets', 'a b']) {
+    assert.throws(() => normalisePage({ ...PAGE, path }), PageError, path);
+  }
+  assert.throws(() => normalisePage({ ...PAGE, update: 'nope' }), PageError);
+  assert.throws(() => normalisePage({ ...PAGE, layout: 'wide' }), PageError);
+});
+
+test('two pages cannot claim the same path', () => {
+  const pages = new PageRegistry();
+  pages.register({ ...PAGE, id: 'one', path: 'guide' });
+  assert.throws(() => pages.register({ ...PAGE, id: 'two', path: 'guide' }), PageError);
+});
+
+test('update is carried through the allowlist', () => {
+  const update = () => {};
+  assert.equal(normalisePage({ ...PAGE, update }).update, update);
 });

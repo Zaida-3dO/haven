@@ -1,0 +1,4 @@
+# Example checks. Real hosts live only in the private copy of this file.
+photos: { kind: app, app: example-photos }
+photos-ml: { kind: http, url: 'http://ml.example.invalid:3003/ping', up-when: [200-399, 401, 403] }
+hallway-light: { kind: ha, entity: light.example_hallway, show-value: true }

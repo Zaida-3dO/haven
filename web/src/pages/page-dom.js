@@ -41,6 +41,54 @@ export function el(tag, options = {}, doc = globalThis.document) {
   return node;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Create an SVG element.
+ *
+ * Same shape as `el`, and for the same reason: no markup string is ever
+ * parsed. SVG needs `createElementNS` (an element made with `createElement`
+ * would be an unknown HTML element and draw nothing), and its `class` is set
+ * through the attribute because `className` on an SVG element is a read-only
+ * object, not a string.
+ *
+ * @param {string} tag
+ * @param {{ class?: string, text?: string, attrs?: object, children?: Array }} [options]
+ * @param {Document} [doc]
+ */
+export function svg(tag, options = {}, doc = globalThis.document) {
+  const node = doc.createElementNS(SVG_NS, tag);
+
+  if (options.class) node.setAttribute('class', options.class);
+  if (options.text !== undefined && options.text !== null) node.textContent = String(options.text);
+
+  for (const [name, value] of Object.entries(options.attrs ?? {})) {
+    if (value === undefined || value === null || value === false) continue;
+    node.setAttribute(name, String(value));
+  }
+
+  for (const child of options.children ?? []) {
+    if (child) node.appendChild(child);
+  }
+
+  return node;
+}
+
+/**
+ * A document fragment holding `children`, for appending several siblings in
+ * one go without a wrapper element.
+ *
+ * @param {Array} [children]
+ * @param {Document} [doc]
+ */
+export function frag(children = [], doc = globalThis.document) {
+  const fragment = doc.createDocumentFragment();
+  for (const child of children) {
+    if (child) fragment.appendChild(child);
+  }
+  return fragment;
+}
+
 /** A `<section>` with an `<h2>` — the standard block on an authored page. */
 export function section(title, children = [], doc = globalThis.document) {
   return el(

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import Fastify from 'fastify';
 import { config } from './config.js';
 import { openDatabase } from './db/index.js';
@@ -7,6 +7,7 @@ import { seedApps } from './db/apps-store.js';
 import { SIDEBAR_DEFAULTS, seedInstances } from './db/instances-store.js';
 import { createContainerVersionsReader } from './container-versions.js';
 import { registerAppRoutes } from './routes/apps.js';
+import { registerGuideRoutes } from './routes/guide.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerInstanceRoutes } from './routes/instances.js';
 import { registerLayoutRoutes } from './routes/layout.js';
@@ -32,6 +33,13 @@ import { registerWidgetRoutes } from './routes/widgets.js';
  *     stubbed connectors here so no test needs a key or the network.
  *   - `notices`: the same for the notice routes — a stubbed Home Assistant
  *     connector, so no test needs a token or a Home Assistant.
+ *   - `guide`: overrides for the guide routes. `dir` is the content folder
+ *     (default `config.guideDir`); `transport` replaces `fetch` for the live
+ *     checks and `haConnector` (anything with `fetchStates()`) replaces the
+ *     Home Assistant connector, so no test touches the network; `now` is the
+ *     clock for the index refresh and the check caches; `checks` overrides
+ *     the check runner's timings (`coldWaitMs`, `concurrency`,
+ *     `probeTimeoutMs`, `serviceTtlMs`, `linkTtlMs`).
  */
 export async function buildServer(opts = {}) {
   const {
@@ -45,6 +53,7 @@ export async function buildServer(opts = {}) {
     containerVersionsPath = config.containerVersionsFile,
     widgets,
     notices,
+    guide,
     ...fastifyOpts
   } = opts;
 
@@ -119,6 +128,9 @@ export async function buildServer(opts = {}) {
   // double gets the same one here as the instance routes above.
   await registerWidgetRoutes(app, { db, credentials, ...widgets });
   await registerNoticeRoutes(app, { db, ...notices });
+  // The guide: content from a folder on the server, live checks run here so
+  // internal addresses never reach the browser (DESIGN §6.10).
+  await registerGuideRoutes(app, { db, ...guide });
 
   // Serve the built shell. Registered LAST so it can never shadow an /api
   // route, and in its own scope so the static root does not leak.
@@ -133,24 +145,17 @@ export async function buildServer(opts = {}) {
   // A missing directory is a warning, not a crash: running the API without
   // having built the shell is a legitimate dev state, and `serve-web.test.js`
   // pins that it stays one.
-  if (existsSync(resolve(webDir))) {
+  const hasShell = existsSync(resolve(webDir));
+  if (hasShell) {
     await app.register(import('@fastify/static'), {
       root: resolve(webDir),
       prefix: '/',
-    });
-
-    // The shell owns its own routes, so anything that is not a file and not
-    // an API call resolves to the shell rather than 404ing.
-    //
-    // Registered on the ROOT instance, not inside a plugin scope: a
-    // not-found handler set in a scope only covers that scope, so a scoped
-    // one never saw `/some/deep/link` at all. The test for this failed in
-    // exactly that way before the handler moved out here.
-    app.setNotFoundHandler((request, reply) => {
-      if (request.url.startsWith('/api/')) {
-        return reply.code(404).send({ error: 'NOT_FOUND', message: 'No such endpoint.' });
-      }
-      return reply.sendFile('index.html', resolve(webDir));
+      // The shell's HTML must be revalidated on every load, or a browser
+      // keeps the old bundle's script tags after a deploy. The hashed files
+      // under /assets/ keep the plugin's default headers.
+      setHeaders(reply, filePath) {
+        if (basename(filePath) === 'index.html') reply.header('cache-control', 'no-cache');
+      },
     });
   } else {
     app.log.warn(
@@ -158,6 +163,37 @@ export async function buildServer(opts = {}) {
         'Run `npm run build` to build it.'
     );
   }
+
+  // The shell owns its own routes (`/guide/house/bills`), so a path that
+  // looks like one of them resolves to the shell rather than 404ing. Only
+  // those: a GET or HEAD, outside /api and /assets, whose last segment has no
+  // file extension. A missing script, a POST, or a typo'd API call answers a
+  // real 404 — handing a browser HTML for a missing `.js` turns a clear error
+  // into a confusing MIME one, and a POST answered 200 looks like success.
+  //
+  // Registered on the ROOT instance, not inside a plugin scope: a
+  // not-found handler set in a scope only covers that scope, so a scoped
+  // one never saw `/some/deep/link` at all. The test for this failed in
+  // exactly that way before the handler moved out here.
+  app.setNotFoundHandler((request, reply) => {
+    const pathname = request.url.split('?')[0];
+
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      return reply.code(404).send({ error: 'NOT_FOUND', message: 'No such endpoint.' });
+    }
+
+    const lastSegment = pathname.slice(pathname.lastIndexOf('/') + 1);
+    const isShellRoute =
+      hasShell &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      pathname !== '/assets' &&
+      !pathname.startsWith('/assets/') &&
+      !lastSegment.includes('.');
+
+    if (!isShellRoute) return reply.code(404).type('text/plain; charset=utf-8').send('Not found');
+
+    return reply.sendFile('index.html', resolve(webDir));
+  });
 
   return app;
 }

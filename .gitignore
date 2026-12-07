@@ -5,6 +5,9 @@
 !.env.example
 config/*.json
 !config/*.example.json
+# The real Haven guide (private content, copied here at deploy time). The
+# fictional guide.example/ beside it is what belongs in the repo.
+config/guide/
 data/
 *.db
 *.db-journal

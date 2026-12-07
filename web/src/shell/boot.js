@@ -38,8 +38,9 @@ import { defineWeatherWidget } from '../widgets/weather/index.js';
 import { defineStatusWidget } from '../widgets/status/index.js';
 import { defineIframeWidget } from '../widgets/iframe/index.js';
 import { definePageWidget } from '../widgets/page/index.js';
-import { createRouter } from './router.js';
+import { createRouter, isRoutablePath } from './router.js';
 import { pageRegistry } from '../pages/registry.js';
+import { guidePage } from '../pages/guide/page.js';
 import { libraryAnalyticsPage } from '../pages/library-analytics.js';
 import { HOME_3D_PREVIEW_URL } from '../widgets/iframe/definition.js';
 
@@ -123,6 +124,9 @@ export async function bootDashboard(
   // Custom pages are authored once and placed twice — as a subpage below, and
   // as a `page` widget on the grid. Both read this one registry.
   if (!pages.has(libraryAnalyticsPage.id)) pages.register(libraryAnalyticsPage);
+  // The Haven guide claims `/guide`. Only its small definition is imported here;
+  // the parser, the model and the views load when somebody opens it.
+  if (!pages.has(guidePage.id)) pages.register(guidePage);
 
   const layoutClient = createLayoutClient();
   const instancesClient = instances ? null : createInstancesClient();
@@ -824,6 +828,13 @@ export async function bootDashboard(
    */
   const searchUI = new SearchUI(dashboard.searchIndex, {
     navigateToWidget: (id) => gridHandle.focus(id),
+    // A result that is one of Haven's own pages opens in this tab through the
+    // router; anything else (an app on another origin) opens in a new one, as
+    // before. `router` is built below, so it is read lazily.
+    openUrl: (url) => {
+      if (router && isRoutablePath(url, pages)) router.navigate(url);
+      else globalThis.open?.(url, '_blank', 'noopener');
+    },
   });
   searchUI.mount(chrome ?? document.body);
   const teardownSearchShortcut = searchUI.attachShortcut();
@@ -836,9 +847,22 @@ export async function bootDashboard(
    * rebuilding them on the way back would reload every iframe on the board,
    * which is exactly what the iframe widget exists to avoid.
    */
-  const router = pageRoot ? createRouter({ pages, gridRoot: root, pageRoot }) : null;
+  const router = pageRoot
+    ? createRouter({
+        pages,
+        gridRoot: root,
+        pageRoot,
+        layoutRoot: layoutEl,
+        scheduler: dashboard.scheduler,
+      })
+    : null;
 
   dashboard.start();
+
+  // Guide pages join the search palette once the dashboard has settled. They
+  // are held in memory for this session only (DESIGN §5); a server with no
+  // guide, or one that does not answer, simply contributes nothing.
+  const stopGuideSearch = indexGuideForSearch(dashboard.searchIndex);
 
   return {
     dashboard,
@@ -866,6 +890,7 @@ export async function bootDashboard(
       // leaks one timer per boot.
       header.destroy();
       header.el.remove();
+      stopGuideSearch();
       teardownSearchShortcut();
       teardownDeepLinks();
       teardownDirtySync();
@@ -873,5 +898,41 @@ export async function bootDashboard(
       dashboard.destroy();
       gridHandle.destroy();
     },
+  };
+}
+
+/**
+ * Add the guide's pages to the global search index, after the dashboard idles.
+ *
+ * The modules are imported on demand so a dashboard that never searches for a
+ * guide page still pays nothing for them beyond one small request.
+ *
+ * @returns {() => void} cancel
+ */
+function indexGuideForSearch(searchIndex) {
+  let cancelled = false;
+
+  const run = async () => {
+    try {
+      const [{ createGuideApi }, { createGuideModel }] = await Promise.all([
+        import('../pages/guide/api.js'),
+        import('../pages/guide/guide-model.js'),
+      ]);
+      const index = await createGuideApi().index();
+      if (cancelled || index?.configured === false) return;
+      const entries = createGuideModel({ index }).searchEntries();
+      searchIndex.setEntries('guide', entries, { label: 'Guide' });
+    } catch {
+      // Search is a convenience; the guide itself reports its own failures.
+    }
+  };
+
+  const schedule = globalThis.requestIdleCallback
+    ? (fn) => globalThis.requestIdleCallback(fn, { timeout: 3000 })
+    : (fn) => setTimeout(fn, 500);
+  schedule(run);
+
+  return () => {
+    cancelled = true;
   };
 }

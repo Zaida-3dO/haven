@@ -109,9 +109,10 @@ test.describe('library analytics page', () => {
     await page.goto(`/${ROUTE}`);
     await waitForPage(page);
 
-    await page.evaluate(() => {
-      window.location.hash = '';
-    });
+    // The way a person goes back: the page's own link to the dashboard. (An
+    // emptied fragment is no longer a route change; routes are paths now.)
+    await page.locator('.page__back').click();
+    await expect(page).toHaveURL(/\/$/);
     await waitForDashboard(page);
 
     await expect(page.locator('.grid-stack')).toBeVisible();

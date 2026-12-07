@@ -81,3 +81,63 @@ test('a missing web directory is a warning, not a crash', async (t) => {
 
   assert.equal((await app.inject({ method: 'GET', url: '/api/health' })).json().status, 'ok');
 });
+
+// The fallback is for shell routes only. A missing script answered with HTML
+// is a confusing MIME error in the browser instead of a clear 404, and a POST
+// answered 200 looks like success.
+
+test('a deep guide path gets the shell, never long-cached', async (t) => {
+  const app = await appWith(t, webDirWith());
+
+  for (const url of ['/guide/x/y', '/guide', '/page/library-analytics']) {
+    const res = await app.inject({ method: 'GET', url });
+    assert.equal(res.statusCode, 200, url);
+    assert.match(res.body, /<title>Haven<\/title>/);
+    assert.equal(res.headers['cache-control'], 'no-cache', url);
+  }
+  assert.equal((await app.inject({ method: 'HEAD', url: '/guide/x' })).statusCode, 200);
+});
+
+test('the shell at / is not long-cached either', async (t) => {
+  const app = await appWith(t, webDirWith());
+
+  const res = await app.inject({ method: 'GET', url: '/' });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['cache-control'], 'no-cache');
+});
+
+test('a missing asset or file-like path is a plain 404, not the shell', async (t) => {
+  const app = await appWith(t, webDirWith());
+
+  for (const url of [
+    '/assets/index-nope.js',
+    '/assets/',
+    '/favicon-nope.ico',
+    '/guide/x.md',
+    '/.env',
+  ]) {
+    const res = await app.inject({ method: 'GET', url });
+    assert.equal(res.statusCode, 404, url);
+    assert.doesNotMatch(res.body, /<title>/, url);
+  }
+});
+
+test('a non-GET method is a 404, not the shell', async (t) => {
+  const app = await appWith(t, webDirWith());
+
+  for (const method of ['POST', 'PUT', 'DELETE']) {
+    const res = await app.inject({ method, url: '/guide' });
+    assert.equal(res.statusCode, 404, method);
+    assert.doesNotMatch(res.body, /<title>/);
+  }
+});
+
+test('/api with no slash, or with a query, is a JSON 404', async (t) => {
+  const app = await appWith(t, webDirWith());
+
+  for (const url of ['/api', '/api?x=1', '/api/?x=1', '/api/nope?x=1']) {
+    const res = await app.inject({ method: 'GET', url });
+    assert.equal(res.statusCode, 404, url);
+    assert.equal(res.json().error, 'NOT_FOUND', url);
+  }
+});

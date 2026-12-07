@@ -1,6 +1,10 @@
 /* GridStack's own layout CSS. Without it the grid does not position anything.
    Imported here rather than in JS so the shell keeps a single stylesheet. */
 @import 'gridstack/dist/gridstack.css';
+/* The Haven guide's engine styles: the header link and the plain views. */
+@import './guide-plain.css';
+/* The Haven guide's designed views, layered over the engine's. */
+@import './guide.css';
 
 /* The theme, as tokens.
  *

@@ -210,7 +210,7 @@ function miniMap(doc, model) {
   ];
   const layout = ringLayout(ordered.length);
   const at = new Map(ordered.map((n, i) => [n.id, { x: layout[i].x * 1.6, y: layout[i].y }]));
-  const size = 26;
+  const size = 34;
   return svg(
     'svg',
     {

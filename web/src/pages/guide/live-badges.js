@@ -99,6 +99,7 @@ export function machineState(model, machineId) {
     };
   }
   if (down) return { state: 'down', text: `${down} down` };
+  if (!up) return { state: 'unknown', text: 'Not checked yet' };
   if (up === checked.length) return { state: 'up', text: 'All running' };
   return { state: 'unknown', text: `${up} of ${checked.length} running` };
 }
@@ -110,6 +111,7 @@ export function builtState(model) {
   const states = checked.map((n) => model.liveState(n)?.state);
   const up = states.filter((s) => s === 'up').length;
   const down = states.filter((s) => s === 'down').length;
+  if (!up && !down) return { state: 'unknown', text: 'Not checked yet' };
   return {
     state: down ? 'down' : up === checked.length ? 'up' : 'unknown',
     text: up === checked.length ? 'All running' : `${up} of ${checked.length} running`,

@@ -168,6 +168,25 @@
 
 /* ── The page ─────────────────────────────────────────────────────────── */
 
+/* The full-width layout, made to win: `.haven-layout`'s own two columns come
+   later in main.css and would otherwise keep an empty sidebar track. */
+.haven-layout.haven-layout--page-full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 520px) {
+  .haven-layout--page-full .haven-page {
+    padding: var(--haven-space-4) var(--haven-space-4) var(--haven-space-8);
+  }
+}
+
+.guide--d,
+.guide--d *,
+.guide--d *::before,
+.guide--d *::after {
+  box-sizing: border-box;
+}
+
 .guide.guide--d {
   max-width: 68rem;
   color: var(--haven-fg);
@@ -363,8 +382,13 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
   min-width: 0;
+}
+
+.guide-built__words .guide-chip {
+  margin-top: var(--haven-space-2);
 }
 
 .guide-strip__title,
@@ -571,16 +595,42 @@
 }
 
 .guide-mini {
-  width: 150px;
-  height: 94px;
+  width: 200px;
+  height: 125px;
   flex: 0 0 auto;
   border-radius: 10px;
   background: color-mix(in oklab, #2a9d9b var(--guide-tint-amount), var(--haven-surface));
 }
 
 .guide-mini__edge {
-  stroke: var(--haven-border);
+  stroke: color-mix(in oklab, var(--haven-fg) 30%, transparent);
   stroke-width: 1.5;
+}
+
+@media (max-width: 520px) {
+  .guide-built {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .guide-mini {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+  }
+
+  .guide-built > .guide-card__chevron {
+    display: none;
+  }
+
+  /* On a phone the header's logo is the way home; the trail starts at Guide. */
+  .guide-bar__trail li:first-child {
+    display: none;
+  }
+
+  .guide-bar__trail li:nth-child(2)::before {
+    content: none;
+  }
 }
 
 /* Glossary: words as chips that open their meaning underneath. */
@@ -665,6 +715,7 @@
 .guide-head__words {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--haven-space-2);
   min-width: 0;
 }
@@ -1169,7 +1220,7 @@
 
 .guide-house__stage {
   position: relative;
-  max-width: 44rem;
+  max-width: 38rem;
   margin: 0 auto;
   border-radius: 18px;
   background: var(--guide-tint, var(--haven-surface));
@@ -1197,6 +1248,16 @@
   gap: 4px;
   transform: translate(-50%, -78%);
   pointer-events: none;
+}
+
+.guide-house__room--empty {
+  transform: translate(-50%, -50%);
+}
+
+.guide-house__room--empty .guide-house__label {
+  background: transparent;
+  color: var(--haven-fg-secondary);
+  font-weight: 500;
 }
 
 .guide-house__pins {
@@ -1310,7 +1371,7 @@
 
 .guide-map__stage {
   position: relative;
-  height: 540px;
+  height: 600px;
   transition: transform 280ms var(--guide-ease);
 }
 
@@ -1419,7 +1480,18 @@
   .guide-map__spot {
     top: var(--ys);
     left: var(--xs);
-    width: min(44vw, 172px);
+    width: calc(50% - 14px);
+  }
+
+  .guide-map__node {
+    padding: var(--haven-space-2);
+  }
+
+  .guide-map__node .guide-chip {
+    min-height: 0;
+    padding: 2px 8px;
+    font-size: 13px;
+    white-space: normal;
   }
 
   .guide-map__subtitle {

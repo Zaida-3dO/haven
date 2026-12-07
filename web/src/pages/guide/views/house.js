@@ -169,13 +169,15 @@ export function houseView(doc, model) {
     shelf.get(key).push(node);
   }
 
-  const pins = ROOMS.filter((room) => rooms.has(room.id)).map((room) => {
+  // Every room is named, so the picture reads as a home even where nothing is
+  // pinned yet; the rooms with things in them carry their pins.
+  const pins = ROOMS.map((room) => {
     const { left, top } = anchor(room);
-    const nodes = rooms.get(room.id);
+    const nodes = rooms.get(room.id) ?? [];
     return el(
       'div',
       {
-        class: 'guide-house__room',
+        class: `guide-house__room${nodes.length ? '' : ' guide-house__room--empty'}`,
         attrs: { style: `left: ${left.toFixed(1)}%; top: ${top.toFixed(1)}%` },
         children: [
           el(

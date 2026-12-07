@@ -174,8 +174,8 @@ export function createHeader({
 
   // The guide is a place you go TO, so it is a real link (middle-click, copy
   // link) and the router's document-level click handler opens it in place.
-  // The label is text for now; below 480px the stylesheet hides it and shows
-  // the glyph instead, which is why the name also lives in `aria-label`.
+  // A book and the word; below 480px the stylesheet hides the word and keeps
+  // the book, which is why the name also lives in `aria-label`.
   const guide = doc.createElement('a');
   guide.className = 'haven-header__guide';
   guide.setAttribute('href', guideHref);
@@ -184,7 +184,8 @@ export function createHeader({
   const guideIcon = doc.createElement('span');
   guideIcon.className = 'haven-header__guide-icon';
   guideIcon.setAttribute('aria-hidden', 'true');
-  guideIcon.textContent = '?';
+  const book = bookIcon(doc);
+  if (book) guideIcon.append(book);
 
   const guideText = doc.createElement('span');
   guideText.className = 'haven-header__guide-text';
@@ -204,3 +205,22 @@ export function createHeader({
 }
 
 export default { createHeader };
+
+/** The guide's book icon (the same drawing the guide uses), built as SVG nodes. */
+const BOOK_PATH = 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 1h12v-3M9 7.5h6';
+
+function bookIcon(doc) {
+  // The icon only repeats the word, so a document that cannot draw SVG (a
+  // test double) just goes without it.
+  if (typeof doc.createElementNS !== 'function') return null;
+  const ns = 'http://www.w3.org/2000/svg';
+  const icon = doc.createElementNS(ns, 'svg');
+  icon.setAttribute('class', 'guide-icon');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.setAttribute('focusable', 'false');
+  const path = doc.createElementNS(ns, 'path');
+  path.setAttribute('d', BOOK_PATH);
+  icon.append(path);
+  return icon;
+}

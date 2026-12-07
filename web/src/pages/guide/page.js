@@ -34,8 +34,8 @@ const INDEX_MAX_AGE_MS = 5 * 60_000;
 /** How often the live states are re-read while the guide is open. */
 const LIVE_INTERVAL_MS = 60_000;
 
-/** The one place the view set is chosen. */
-const loadViews = () => import('./views/plain.js');
+/** The one place the view set is chosen. `views/plain.js` stays as the fallback. */
+const loadViews = () => import('./views/designed.js');
 
 /** Kept for the life of the tab: the tree, and the last live states. */
 const state = { index: null, indexAt: 0, live: null };
@@ -203,11 +203,15 @@ export const guidePage = {
           show(body, ctx, data);
           ctx.focusRoute?.();
         };
-        if (mods.transition && !ctx.reducedMotion) {
+        // The transition decides for itself what reduced motion means (an
+        // instant swap that still resets the scroll), so it is always asked.
+        // It also gets the context and the body, to find what to morph.
+        if (mods.transition) {
           mods.transition(
             { view: current?.data.view ?? null, route: current?.ctx.route ?? null },
             { view: data.view, route: ctx.route },
-            apply
+            apply,
+            Object.assign(Object.create(ctx), { body })
           );
         } else {
           apply();

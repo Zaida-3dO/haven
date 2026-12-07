@@ -504,6 +504,7 @@
 .guide-cards__item {
   display: flex;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .guide-card {
@@ -577,6 +578,27 @@
   font-size: 14px;
 }
 
+/* A narrow card: the figure goes under the title instead of squeezing it. */
+@container (max-width: 340px) {
+  .guide-card {
+    flex-wrap: wrap;
+  }
+
+  .guide-card__words {
+    flex-basis: 0;
+  }
+
+  .guide-figure {
+    flex: 1 0 100%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--haven-space-2);
+    order: 5;
+    margin-left: 0;
+    text-align: left;
+  }
+}
+
 .guide-card__meta {
   display: flex;
   flex-wrap: wrap;
@@ -620,6 +642,14 @@
 .guide-card--area .guide-card__subtitle {
   -webkit-line-clamp: 3;
   line-clamp: 3;
+}
+
+/* Two narrow columns: a subtitle needs a fourth line to end on a full stop. */
+@media (max-width: 520px) {
+  .guide-card--area .guide-card__subtitle {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
 }
 
 @media (min-width: 720px) {
@@ -1059,6 +1089,15 @@
   margin-top: var(--haven-space-4);
 }
 
+/* On a phone the chains stack: a rule and clear space say one has ended. */
+@media (max-width: 719px) {
+  .guide-flow-box .guide-flow + .guide-flow {
+    margin-top: var(--haven-space-6);
+    padding-top: var(--haven-space-6);
+    border-top: 1px solid var(--haven-border);
+  }
+}
+
 .guide--d a.guide-flow__open {
   color: inherit;
   text-decoration: none;
@@ -1338,6 +1377,17 @@
 
 .guide-first .guide-call {
   min-height: 44px;
+}
+
+/* The number is part of the button: it is what a printout has to show. */
+.guide-call__number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.guide-call__number::before {
+  content: '·';
+  margin-right: var(--haven-space-2);
 }
 
 .guide-notices {
@@ -2111,6 +2161,16 @@
 }
 
 /* ── Phones ───────────────────────────────────────────────────────────── */
+
+@media (max-width: 520px), (pointer: coarse) {
+  /* A link in a fact row or a stacked table cell is a thumb target. */
+  .guide-glance__row dd a,
+  .guide-table td a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 
 @media (max-width: 480px) {
   /* A table of three thin columns is unreadable; each row becomes a small card

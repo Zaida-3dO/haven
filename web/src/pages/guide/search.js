@@ -109,11 +109,20 @@ export function searchGuide(model, query) {
     .map((s) => s.node);
 }
 
-/** Glossary entries the question is about, the term itself first. */
-export function searchGlossary(model, query) {
+/** Whether a wanted word is one of the term's own words, not only the start of one. */
+const isWholeWord = (tokens, word) => tokens.some((t) => t === word || stem(t) === word);
+
+/**
+ * Glossary entries the question is about, the term itself first. `strong` are
+ * entries whose term is a whole word of the question ("what is the NAS"): their
+ * meaning leads the results. `weak` hold only the start of a word or a word
+ * of the meaning ("day" in "Daytime stage"): they follow the pages, so a weak
+ * word never outranks the page that was really asked for.
+ */
+export function glossaryHits(model, query) {
   const words = queryWords(query);
   const entries = model.root?.glossary ?? [];
-  if (!words.length || !entries.length) return [];
+  if (!words.length || !entries.length) return { strong: [], weak: [] };
 
   const scored = [];
   for (const [order, entry] of entries.entries()) {
@@ -124,9 +133,20 @@ export function searchGlossary(model, query) {
     // A glossary line is short: a hit in the term counts, and a question of
     // several words counts when most of it is in the meaning.
     if (!inTerm && (words.length < 2 || matched < Math.ceil(words.length / 2))) continue;
-    scored.push({ entry, inTerm, matched, order });
+    const whole = words.some((w) => isWholeWord(term, w));
+    scored.push({ entry, inTerm, matched, order, whole });
   }
-  return scored
-    .sort((a, b) => b.inTerm - a.inTerm || b.matched - a.matched || a.order - b.order)
-    .map((s) => s.entry);
+  const sorted = scored.sort(
+    (a, b) => b.inTerm - a.inTerm || b.matched - a.matched || a.order - b.order
+  );
+  return {
+    strong: sorted.filter((s) => s.whole).map((s) => s.entry),
+    weak: sorted.filter((s) => !s.whole).map((s) => s.entry),
+  };
+}
+
+/** Every glossary entry the question is about, the strong ones first. */
+export function searchGlossary(model, query) {
+  const { strong, weak } = glossaryHits(model, query);
+  return [...strong, ...weak];
 }

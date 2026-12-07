@@ -4,7 +4,8 @@
  * Haven had no header at all: the page opened with a bare "Edit dashboard"
  * button on a blank background, which was the single biggest visual
  * difference between it and the dashboard it replaces. The bar carries a
- * wordmark, a search affordance and a clock, left to right.
+ * wordmark, a search affordance, a link to the Haven guide and a clock, left to
+ * right.
  *
  * ## Why the search is a button, not an input
  *
@@ -52,6 +53,7 @@ function formatDate(date, locale, timeZone) {
  * @param {object} [deps]
  * @param {string} [deps.title]      the product name shown beside the mark
  * @param {() => void} [deps.onSearch] opens the global search palette
+ * @param {string} [deps.guideHref] where the "Guide" link goes
  * @param {HTMLElement} [deps.profile] the profile control, appended at the end
  *   of the status cluster. Built by the caller rather than here so the header
  *   does not have to know what is in its menu — `boot.js` owns edit mode, so
@@ -71,6 +73,7 @@ export function createHeader({
   title = 'Haven',
   onSearch = null,
   profile = null,
+  guideHref = '/guide',
   document: doc = globalThis.document,
   now = () => new Date(),
   locale = undefined,
@@ -169,7 +172,27 @@ export function createHeader({
   // thing that stops it there, which is why it exists.
   timer?.unref?.();
 
-  el.append(brand, search, status);
+  // The guide is a place you go TO, so it is a real link (middle-click, copy
+  // link) and the router's document-level click handler opens it in place.
+  // The label is text for now; below 480px the stylesheet hides it and shows
+  // the glyph instead, which is why the name also lives in `aria-label`.
+  const guide = doc.createElement('a');
+  guide.className = 'haven-header__guide';
+  guide.setAttribute('href', guideHref);
+  guide.setAttribute('aria-label', 'Haven guide');
+
+  const guideIcon = doc.createElement('span');
+  guideIcon.className = 'haven-header__guide-icon';
+  guideIcon.setAttribute('aria-hidden', 'true');
+  guideIcon.textContent = '?';
+
+  const guideText = doc.createElement('span');
+  guideText.className = 'haven-header__guide-text';
+  guideText.textContent = 'Guide';
+
+  guide.append(guideIcon, guideText);
+
+  el.append(brand, search, guide, status);
 
   return {
     el,

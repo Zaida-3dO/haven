@@ -55,6 +55,14 @@ class FakeElement {
 
   setAttribute(name, value) {
     this.attributes.set(name, String(value));
+    // In a browser the `class` attribute IS `className`; keeping them in step
+    // lets class-based lookups find elements made with either.
+    if (name === 'class') this.className = String(value);
+  }
+
+  /** The namespaced form SVG attributes (`xlink:href`) go through. */
+  setAttributeNS(_namespace, name, value) {
+    this.setAttribute(name, value);
   }
 
   getAttribute(name) {
@@ -113,6 +121,8 @@ class FakeElement {
   }
 
   matches(selector) {
+    // `a[href]` and friends are not modelled; the helper answers only what the
+    // suites ask: a data attribute, a class, an id or a tag.
     const attr = selector.match(/^\[data-([\w-]+)\]$/);
     if (attr) {
       const key = attr[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -152,6 +162,12 @@ class FakeElement {
    * quietly report a diff-and-patch widget as broken (or, worse, as working).
    */
   appendChild(child) {
+    // A fragment empties itself into its new parent, like the real one.
+    if (child.isFragment) {
+      for (const node of [...child.children]) this.appendChild(node);
+      child.children = [];
+      return child;
+    }
     if (child.parentNode) {
       const siblings = child.parentNode.children;
       const at = siblings.indexOf(child);
@@ -187,6 +203,16 @@ class FakeElement {
 
   /** Depth-first search used by the assertions. */
   querySelector(className) {
+    // A `[data-*]` selector is matched as an attribute; everything else keeps
+    // its historical meaning (a class name, with or without the dot).
+    if (className.startsWith('[')) {
+      for (const child of this.children) {
+        if (child.matches?.(className)) return child;
+        const found = child.querySelector?.(className);
+        if (found) return found;
+      }
+      return null;
+    }
     const want = className.replace(/^\./, '');
     for (const child of this.children) {
       // Token-aware: an element carrying `cal__event cal__event--allday` is
@@ -211,6 +237,20 @@ export function createFakeDocument(elementFactories = new Map()) {
       // So `focus()` can report itself as the document's active element.
       if (el && typeof el === 'object') el.ownerDocument = doc;
       return el;
+    },
+
+    createElementNS(namespace, tag) {
+      const el = new FakeElement(tag);
+      el.namespaceURI = namespace;
+      el.ownerDocument = doc;
+      return el;
+    },
+
+    createDocumentFragment() {
+      const fragment = new FakeElement('#document-fragment');
+      fragment.isFragment = true;
+      fragment.ownerDocument = doc;
+      return fragment;
     },
 
     addEventListener(type, handler) {

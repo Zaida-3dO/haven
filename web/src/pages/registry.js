@@ -18,6 +18,21 @@
  *     nav:      whether it appears in the shell's page nav (default true)
  *   }
  *
+ * and, all optional, for a page that is a section of the app rather than a
+ * single screen (the Haven guide is the first):
+ *
+ *   {
+ *     path:     the top-level URL segment the page claims ('guide' → /guide,
+ *               /guide/…). Without one the page lives at /page/<id>.
+ *     header:   false when the page draws its own header, so the router does
+ *               not add its title and back link (default true)
+ *     layout:   'full' hides the sidebar on that route (default: the normal
+ *               two-column layout)
+ *     update:   (body, ctx) => void — called INSTEAD of a full re-render when
+ *               only the sub-path under `path` changed, so the page can
+ *               animate between levels with the old DOM still in place
+ *   }
+ *
  * ## `render`, not `html`
  *
  * The obvious design is a page carrying an HTML string that the shell drops in
@@ -39,6 +54,9 @@
  * read like markup anyway.
  */
 
+/** URL segments the shell already owns, so no page may claim them. */
+const RESERVED_PATHS = new Set(['page', 'api', 'assets']);
+
 /** Thrown when a page definition is unusable. */
 export class PageError extends Error {
   constructor(message) {
@@ -55,7 +73,7 @@ export function normalisePage(definition) {
 
   const id = typeof definition.id === 'string' ? definition.id.trim() : '';
   if (!id) throw new PageError('A page needs a string `id`.');
-  // The id goes in a URL fragment, so keep it to something that survives one
+  // The id goes in a URL path, so keep it to something that survives one
   // unencoded rather than discovering the problem at link time.
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(id)) {
     throw new PageError(`Page id "${id}" must be alphanumeric with dashes.`);
@@ -73,6 +91,28 @@ export function normalisePage(definition) {
   // and would otherwise silently skip a page that meant to fetch.
   if (definition.load !== undefined && typeof definition.load !== 'function') {
     throw new PageError(`Page "${id}" has a \`load\` that is not a function.`);
+  }
+
+  // A claimed path is a URL segment the router hands to this page, so it must
+  // be one segment of lowercase letters, digits and dashes — and it must not
+  // shadow a route the shell already owns.
+  let path = null;
+  if (definition.path !== undefined && definition.path !== null) {
+    path = typeof definition.path === 'string' ? definition.path.trim() : '';
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(path)) {
+      throw new PageError(`Page "${id}" has a \`path\` that is not a single URL segment.`);
+    }
+    if (RESERVED_PATHS.has(path)) {
+      throw new PageError(`Page "${id}" cannot claim "/${path}": the shell owns it.`);
+    }
+  }
+
+  if (definition.update !== undefined && typeof definition.update !== 'function') {
+    throw new PageError(`Page "${id}" has an \`update\` that is not a function.`);
+  }
+
+  if (definition.layout !== undefined && !['full', 'default'].includes(definition.layout)) {
+    throw new PageError(`Page "${id}" has an unknown layout "${definition.layout}".`);
   }
 
   return Object.freeze({
@@ -94,6 +134,10 @@ export function normalisePage(definition) {
     // they call `render` and `load` directly and never go through the
     // registry; only the browser suite, which boots the real shell, does.
     ...(definition.load ? { load: definition.load } : {}),
+    ...(definition.update ? { update: definition.update } : {}),
+    path,
+    header: definition.header !== false,
+    layout: definition.layout === 'full' ? 'full' : 'default',
     // A page can exist as a widget target without cluttering the nav.
     nav: definition.nav !== false,
   });
@@ -107,6 +151,9 @@ export class PageRegistry {
     if (this.#byId.has(page.id)) {
       throw new PageError(`Page "${page.id}" is already registered.`);
     }
+    if (page.path && this.getByPath(page.path)) {
+      throw new PageError(`Path "/${page.path}" is already claimed by another page.`);
+    }
     this.#byId.set(page.id, page);
     return page;
   }
@@ -117,6 +164,12 @@ export class PageRegistry {
 
   has(id) {
     return this.#byId.has(id);
+  }
+
+  /** The page that claimed a top-level path segment, or null. */
+  getByPath(path) {
+    for (const page of this.#byId.values()) if (page.path === path) return page;
+    return null;
   }
 
   list() {
@@ -140,7 +193,7 @@ export class PageRegistry {
       id: `page:${page.id}`,
       title: page.title,
       subtitle: page.summary,
-      url: routeFor(page.id),
+      url: routeForPage(page),
       keywords: ['page', ...page.keywords],
     }));
   }
@@ -152,17 +205,32 @@ export class PageRegistry {
 }
 
 /**
- * The route a page lives at.
+ * The path a page lives at: `/<path>` for a page that claims one, otherwise
+ * `/page/<id>`.
  *
- * A hash route, not a path, and that is a deliberate constraint rather than a
- * shortcut. Haven's front end is a static bundle served by Fastify; a path
- * route would need every unknown path to fall through to `index.html` on the
- * server *and* in the reverse proxy in front of it. A hash route needs
- * neither, works on a `file://` preview, and cannot 404. `#widget-id` deep
- * links already use the fragment, and `parseRoute` keeps the two apart.
+ * ## Paths, not hash routes
+ *
+ * This used to return `#/page/<id>`, and the comment here defended that as a
+ * deliberate constraint: a path route needs every unknown path to fall through
+ * to `index.html` on the server and in the reverse proxy, and a hash route
+ * needs neither. That reasoning has been overtaken. The server already serves
+ * the shell for any non-API path (and `serve-web.test.js` pins it), the proxy
+ * was checked and passes deep paths through, and a guide whose pages are
+ * `/guide/house/bills/water` needs real paths so a refresh and a shared link
+ * land where they should (DESIGN §6.9, decision reversed 7 Dec 2026). Old
+ * `#/page/<id>` links still work: the router rewrites them in place.
  */
-export function routeFor(pageId) {
-  return `#/page/${pageId}`;
+export function routeForPage(page) {
+  return page.path ? `/${page.path}` : `/page/${page.id}`;
+}
+
+/**
+ * The route for a page id. A page that is not registered gets the plain
+ * `/page/<id>` form, which the router answers with its "no such page" screen.
+ */
+export function routeFor(pageId, registry = pageRegistry) {
+  const page = registry.get(pageId);
+  return page ? routeForPage(page) : `/page/${pageId}`;
 }
 
 export const pageRegistry = new PageRegistry();

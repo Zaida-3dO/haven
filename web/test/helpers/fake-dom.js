@@ -246,6 +246,14 @@ export function createFakeDocument(elementFactories = new Map()) {
       return el;
     },
 
+    createTextNode(value) {
+      const node = new FakeElement('#text');
+      node.textContent = value;
+      node.isText = true;
+      node.ownerDocument = doc;
+      return node;
+    },
+
     createDocumentFragment() {
       const fragment = new FakeElement('#document-fragment');
       fragment.isFragment = true;

@@ -119,7 +119,8 @@ export function parseInline(text, depth = 0) {
     flush();
     out.push(node);
   };
-  const sub = (inner) => (depth + 1 > MAX_INLINE_DEPTH ? [{ type: 'text', value: inner }] : parseInline(inner, depth + 1));
+  const sub = (inner) =>
+    depth + 1 > MAX_INLINE_DEPTH ? [{ type: 'text', value: inner }] : parseInline(inner, depth + 1);
 
   const n = text.length;
   let i = 0;
@@ -164,7 +165,7 @@ export function parseInline(text, depth = 0) {
           push(
             IMAGE_NAME.test(wiki.target)
               ? { type: 'embed', name: wiki.target }
-              : { type: 'wikilink', target: wiki.target, label: wiki.label },
+              : { type: 'wikilink', target: wiki.target, label: wiki.label }
           );
           i = wiki.end;
           continue;
@@ -215,7 +216,11 @@ export function parseInline(text, depth = 0) {
     if (ch === '<') {
       const auto = readAutolink(text, i);
       if (auto) {
-        push({ type: 'link', href: safeHref(auto.url), children: [{ type: 'text', value: auto.url }] });
+        push({
+          type: 'link',
+          href: safeHref(auto.url),
+          children: [{ type: 'text', value: auto.url }],
+        });
         i = auto.end;
         continue;
       }
@@ -700,7 +705,7 @@ function parseList(lines, start, depth) {
 
     const common = body.reduce(
       (least, line) => (isBlank(line) ? least : Math.min(least, indentOf(line))),
-      Infinity,
+      Infinity
     );
     const stripped = body.map((line) => (isBlank(line) ? '' : line.slice(common)));
 
@@ -732,6 +737,8 @@ function parseList(lines, start, depth) {
  */
 export function parseMarkdown(source) {
   const text = String(source ?? '').replace(/\r\n?/g, '\n');
-  const lines = text.split('\n').map((line) => (line.includes('\t') ? line.replace(/\t/g, '    ') : line));
+  const lines = text
+    .split('\n')
+    .map((line) => (line.includes('\t') ? line.replace(/\t/g, '    ') : line));
   return parseBlocks(lines, 0);
 }

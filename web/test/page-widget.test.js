@@ -64,7 +64,7 @@ test('summary mode shows the title and links to the page route', () => {
 
   const link = el.shadowRoot.querySelector('.page-tile__link');
   // The route, so the tile opens the page rather than scrolling to itself.
-  assert.equal(link.getAttribute('href'), '#/page/library-analytics');
+  assert.equal(link.getAttribute('href'), '/page/library-analytics');
   assert.equal(link.hidden, false);
   assert.equal(el.shadowRoot.querySelector('.page-tile__body').hidden, true);
 });
@@ -114,7 +114,7 @@ test('the page contributes its title to the search index', () => {
 
   assert.equal(entry.title, 'Library Analytics');
   assert.equal(entry.subtitle, 'Items and watch time.');
-  assert.equal(entry.url, '#/page/library-analytics');
+  assert.equal(entry.url, '/page/library-analytics');
   assert.ok(entry.keywords.includes('library'));
 });
 

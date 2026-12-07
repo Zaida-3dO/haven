@@ -172,6 +172,9 @@ export function createRouter({
    */
   let renderToken = 0;
 
+  /** Whether the route being applied came from a navigation, not the first load. */
+  let announcing = false;
+
   /** The scheduler tasks the current page registered, so leaving can cancel them. */
   const polls = new Map();
 
@@ -240,10 +243,17 @@ export function createRouter({
    * evaluates the getter once and freezes the answer.
    */
   const makeContext = (page, pageRoute) => {
+    const announce = announcing;
     const ctx = {
       documentRef,
       route: pageRoute,
       navigate: (to, options) => navigate(to, options),
+      // A page that loads or updates asynchronously calls this once its new view
+      // is on screen: focus belongs on the NEW heading, not the one about to be
+      // replaced. It does nothing on the first load.
+      focusRoute: () => {
+        if (announce && route === pageRoute) moveFocus();
+      },
       poll: (options) => poll(page.id, options),
       setTitle: (text) => {
         if (route.pageId === page.id) setDocumentTitle(text);
@@ -465,12 +475,18 @@ export function createRouter({
 
     const previous = route;
     route = next;
+    announcing = announce;
 
     if (route.name === ROUTE.PAGE) showPage(route, previous);
     else showDashboard();
     onRoute?.(route);
 
-    if (announce) moveFocus();
+    // A page with a `load` or an `update` draws its real view later, so it asks
+    // for focus itself (`ctx.focusRoute`); every other page is already complete.
+    const page = route.name === ROUTE.PAGE ? pages.get(route.pageId) : null;
+    const asynchronous =
+      page && (typeof page.load === 'function' || typeof page.update === 'function');
+    if (announce && !asynchronous) moveFocus();
   };
 
   /**

@@ -321,7 +321,7 @@ test('the emergency page writes out the first steps, and the numbers to call', (
   assert.match(text, /Check the fuse board/, 'from the page text');
   assert.match(text, /Press the reset button once/, 'from its own steps list');
   assert.doesNotMatch(text, /No\./, 'only the start of the page');
-  const calls = all(target, (n) => n.className?.includes?.('guide-call'));
+  const calls = all(target, (n) => n.className === 'guide-button guide-call');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].getAttribute('href'), 'tel:+000000000');
   assert.match(calls[0].textContent, /Call the electrician/);
@@ -603,4 +603,108 @@ test('the Haven bar is named for the length of a zoom, so it does not cross-fade
   return Promise.resolve().then(() => {
     assert.equal(header.style.viewTransitionName, '', 'cleared afterwards');
   });
+});
+
+// ── Final fix round ──────────────────────────────────────────────────────
+
+const withRoot = (patch) => ({ ...index, root: { ...index.root, ...patch } });
+const withHouseIcon = (icon) =>
+  withRoot({
+    children: index.root.children.map((child) =>
+      child.path === 'house'
+        ? {
+            ...child,
+            icon,
+            children: child.children.map((n) => (n === boiler ? { ...n, room: 'Kitchen' } : n)),
+          }
+        : child
+    ),
+  });
+
+function drawIn(idx, view, rest, extra = {}) {
+  const model = createGuideModel({ index: idx, ...extra });
+  const target = new FakeElement('div');
+  views[view](target, model, ctxFor(rest));
+  return target;
+}
+
+test('the house cut-away follows the house section, whatever its icon is', () => {
+  const houseNode = (idx) => idx.root.children.find((child) => child.path === 'house');
+  for (const icon of ['apartment', 'house', 'bulb', undefined]) {
+    const idx = withHouseIcon(icon);
+    const target = drawIn(idx, 'node', ['house'], { page: pageFor(houseNode(idx)) });
+    assert.ok(target.querySelector('.guide-house'), `cut-away drawn with icon ${icon}`);
+  }
+});
+
+test('a section that is not the house gets no cut-away, even with a house icon', () => {
+  const idx = withRoot({
+    children: index.root.children.map((child) =>
+      child.path === 'money' ? { ...child, icon: 'house' } : child
+    ),
+  });
+  const money = idx.root.children.find((child) => child.path === 'money');
+  const target = drawIn(idx, 'node', ['money'], { page: pageFor(money) });
+  assert.equal(target.querySelector('.guide-house'), null);
+});
+
+test('a call button shows its number as text, so paper carries it', () => {
+  const idx = withRoot({
+    children: index.root.children.map((child) =>
+      child.path === 'smart-home'
+        ? {
+            ...child,
+            children: [
+              {
+                ...lights,
+                links: [
+                  { label: 'Leak line', url: 'tel:020 7946 0123' },
+                  { label: 'Ring 0161 496 0000 now', url: 'tel:0161 496 0000' },
+                ],
+              },
+            ],
+          }
+        : child
+    ),
+  });
+  const target = drawIn(idx, 'emergency', ['emergency']);
+  const calls = all(target, (n) => n.className === 'guide-button guide-call');
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].textContent, /Leak line.*020 7946 0123/);
+  const numbers = all(target, (n) => n.className === 'guide-call__number');
+  assert.equal(numbers.length, 1, 'a label that already says the number is not doubled');
+});
+
+test('a glossary hit on the start of a word does not outrank the page that was asked for', () => {
+  const idx = withRoot({
+    glossary: [
+      ...index.root.glossary,
+      { term: 'Daytime stage', means: 'The part of the day the house runs bright.' },
+    ],
+  });
+  const target = drawIn(idx, 'landing', []);
+  const input = target.querySelector('.guide-search__input');
+  input.value = 'bin day';
+  input.dispatchEvent({ type: 'input' });
+  const results = target.querySelector('.guide-search__results').children;
+  assert.match(results[0].textContent, /Bins/);
+  assert.ok(results.at(-1).className.includes('guide-term-result'), 'the weak hit comes last');
+});
+
+test('the phone styles: chains apart, area subtitles whole, links 44 px, a figure that stacks', () => {
+  const css = readFileSync(new URL('../src/styles/guide.css', import.meta.url), 'utf8');
+  assert.match(
+    css,
+    /@media \(max-width: 719px\)\s*\{\s*\.guide-flow-box \.guide-flow \+ \.guide-flow\s*\{[^}]*border-top/
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 520px\)\s*\{\s*\.guide-card--area \.guide-card__subtitle\s*\{[^}]*line-clamp:\s*4/
+  );
+  assert.match(css, /\.guide-glance__row dd a,\s*\.guide-table td a\s*\{[^}]*min-height:\s*44px/);
+  assert.match(css, /container-type:\s*inline-size/);
+  assert.match(
+    css,
+    /@container \(max-width: \d+px\)\s*\{[^@]*\.guide-figure\s*\{[^}]*flex:\s*1 0 100%/
+  );
 });

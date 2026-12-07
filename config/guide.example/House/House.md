@@ -1,7 +1,7 @@
 ---
 title: The house
 subtitle: Bills, jobs that come round and what to do when something breaks
-icon: house
+icon: apartment
 order: 10
 last-checked: 2026-12-01
 scope: flat

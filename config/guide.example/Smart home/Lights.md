@@ -7,6 +7,9 @@ emergency: true
 steps:
   - Take the dimmer cover off the wall switch
   - Use the plain switch underneath
+links:
+  - label: Call the electrician
+    url: tel:020 7946 0123
 live-check: hallway-light
 expect: up
 room: hallway

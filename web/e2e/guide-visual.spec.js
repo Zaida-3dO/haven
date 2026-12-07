@@ -89,6 +89,16 @@ test.describe('guide motion', () => {
   });
 });
 
+test.describe('the house area', () => {
+  test('shows the cut-away whatever icon the note chose', async ({ page }) => {
+    // The example House note uses `icon: apartment`: the view follows the section, not the icon.
+    await page.goto('/guide/house');
+    await expect(page.locator('.guide--d h1')).toBeVisible();
+    await expect(page.locator('.guide-house')).toBeVisible();
+    await expect(page.locator('.guide-pin').first()).toBeVisible();
+  });
+});
+
 test.describe('the guide on paper', () => {
   for (const path of ['/guide/emergency', '/guide/house/bills/water']) {
     test(`${path} prints as the guide alone, in full width`, async ({ page }) => {
@@ -122,6 +132,17 @@ test.describe('the guide on paper', () => {
       .locator('#haven-chrome')
       .evaluate((node) => getComputedStyle(node).overflowY);
     expect(cut).toBe('visible');
+  });
+
+  test('the emergency page prints the number to ring, not only the button label', async ({
+    page,
+  }) => {
+    await page.goto('/guide/emergency');
+    await page.emulateMedia({ media: 'print' });
+    const call = page.locator('.guide-call', { hasText: 'Call the electrician' });
+    await expect(call).toBeVisible();
+    // The label alone rings nothing on paper: the digits are the button's own text.
+    expect(await call.innerText()).toContain('020 7946 0123');
   });
 });
 

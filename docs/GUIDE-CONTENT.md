@@ -88,6 +88,10 @@ know is not an error: the page gets a plain page icon.
 - **Names that mean one of those** (aliases): `water-drop`, `drop`, `heating`, `gas`, `boiler`, `electricity`, `power`, `internet`, `insurance`, `security`, `date`, `dates`, `plant`, `plants`, `light`, `lights`, `temperature`, `alarm`, `photos`, `voice`, `ai`, `money`, `paperwork`, `documents`, `home`, `flat`, `smart-home`, `server`, `guide`, `manual`, `computer`, `pc`, `tablet`, `phones`, `world`, `outside`, `person`, `away`, `travel`, `emergency`, `map`, `shares`, `stocks`, `investing`, `patrick`, `assistant`, `chat`, `helm`, `strata`, `gpu`, `claude`, `fynance`, `finance`, `mcp`, `repair`, `fix`, `appliances`, `laundry`, `tower`, `done`, `ok`
 - **Pictures with a scene of their own** (also usable as icons): `house`, `laptop`, `desktop`, `nas`, `phone`, `globe`, `coins`, `folder`, `people`, `router`, `suitcase`, `book`, `chip`
 
+The top-level `House` section (its folder, whatever its icon) also gets the cut-away
+of the home, with each page that has a `room:` pinned in it; the icon only chooses
+the picture.
+
 The icons from `trending-up` to `check-circle` are from Lucide (ISC licence, see
 `web/src/pages/guide/art/LICENSE-lucide.txt`); the rest are drawn for the guide.
 
@@ -97,7 +101,8 @@ Every page with `emergency: true` is listed with its **first steps written out**
 the `steps:` list when it has one, otherwise the page text up to its first heading
 or first callout (a page that opens with a callout gives that callout; one that
 opens with a heading gives what sits under it). Subtitles are never cut, and the
-page prints in full. `tel:` entries in `links` become call buttons on it.
+page prints in full. `tel:` entries in `links` become call buttons on it, each with its number written out
+as text so a printout still carries it.
 
 ### 2.3 Flows
 

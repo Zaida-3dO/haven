@@ -20,7 +20,7 @@ import { firstSteps } from '../guide-model.js';
 import { builtState, patchLive, statusChips, summaryMark } from '../live-badges.js';
 import { armZoom, transition as zoomTransition } from '../motion.js';
 import { renderMarkdown } from '../render-markdown.js';
-import { searchGlossary, searchGuide } from '../search.js';
+import { glossaryHits, searchGuide } from '../search.js';
 import { houseView } from './house.js';
 import { edgesOf, map as mapView, ringLayout } from './map.js';
 import {
@@ -157,11 +157,15 @@ function searchBox(doc, model) {
 
   const show = () => {
     const query = input.value.trim();
-    const words = searchGlossary(model, query).slice(0, GLOSSARY_MAX);
+    const { strong, weak } = glossaryHits(model, query);
+    const words = [...strong, ...weak].slice(0, GLOSSARY_MAX);
+    const lead = words.filter((entry) => strong.includes(entry));
+    const after = words.filter((entry) => !strong.includes(entry));
     const found = searchGuide(model, query);
     results.replaceChildren(
-      ...words.map((entry, index) => termRow(doc, model, entry, index)),
-      ...found.slice(0, RESULTS_MAX).map((node, index) => rowLink(doc, model, node, { index }))
+      ...lead.map((entry, index) => termRow(doc, model, entry, index)),
+      ...found.slice(0, RESULTS_MAX).map((node, index) => rowLink(doc, model, node, { index })),
+      ...after.map((entry, index) => termRow(doc, model, entry, index))
     );
     const total = words.length + found.length;
     count.textContent = !query
@@ -448,8 +452,12 @@ function landing(target, model, ctx) {
 
 /* ── A section or an item ─────────────────────────────────────────────── */
 
-function isHouseArea(node) {
-  return !node.path.includes('/') && /^(house|home|flat)$/.test(String(node.icon ?? ''));
+/**
+ * The house area is chosen by where it sits (the top-level `house`, `home` or
+ * `flat` section), never by its icon: the icon is the author's to change.
+ */
+export function isHouseArea(node) {
+  return /^(house|home|flat)$/.test(String(node.path ?? ''));
 }
 
 function siblings(doc, model, node) {
@@ -578,6 +586,19 @@ function printButton(doc) {
   return button;
 }
 
+/** The number behind a `tel:` link, unless the label already says it. */
+function callNumber(link) {
+  let number = String(link.url).slice('tel:'.length);
+  try {
+    number = decodeURIComponent(number);
+  } catch {
+    // keep the raw text
+  }
+  number = number.trim();
+  const digits = (value) => value.replace(/\D/g, '');
+  return number && !digits(String(link.label)).includes(digits(number)) ? number : '';
+}
+
 /** The numbers to ring: an emergency page's `tel:` links, as plain call links. */
 function callLinks(doc, node) {
   const calls = (node.links ?? []).filter((link) => String(link.url).startsWith('tel:'));
@@ -586,17 +607,24 @@ function callLinks(doc, node) {
     'p',
     {
       class: 'guide-first__calls',
-      children: calls.map((link) =>
-        el(
+      children: calls.map((link) => {
+        const number = callNumber(link);
+        return el(
           'a',
           {
             class: 'guide-button guide-call',
             attrs: { href: link.url },
-            children: [drawIcon(doc, 'phone'), el('span', { text: link.label }, doc)],
+            children: [
+              drawIcon(doc, 'phone'),
+              el('span', { text: link.label }, doc),
+              // The number is text, not only a link target: on paper (and on a
+              // screen that cannot dial) the label alone rings nothing.
+              number ? el('span', { class: 'guide-call__number', text: number }, doc) : null,
+            ],
           },
           doc
-        )
-      ),
+        );
+      }),
     },
     doc
   );

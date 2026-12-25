@@ -4,6 +4,7 @@
  *   GET /api/artifacts               every artifact, newest first
  *   GET /api/artifacts/:id           one of them
  *   GET /api/artifacts/:id/files/*   a file from that artifact's folder
+ *   PUT /api/artifacts/:id/categories  `{ categories: [...] }`, saved to its manifest
  *
  * The files route serves whatever an artifact contains, including hand- or
  * machine-written HTML, from the same host as every other `/api` route. Every
@@ -17,7 +18,12 @@
 import { readFile } from 'node:fs/promises';
 import { extname, relative, sep } from 'node:path';
 import fastifyStatic from '@fastify/static';
-import { createArtifactStore, resolveInside } from '../artifacts/store.js';
+import {
+  createArtifactStore,
+  MAX_CATEGORIES,
+  MAX_CATEGORY_LENGTH,
+  resolveInside,
+} from '../artifacts/store.js';
 import { config } from '../config.js';
 
 export const NOT_CONFIGURED_HINT = 'Set HAVEN_ARTIFACTS_DIR or create config/artifacts/';
@@ -66,9 +72,23 @@ function present({ dir: _dir, thumbnail, files, ...artifact }) {
   return {
     ...artifact,
     thumbnail: thumbnail ? fileUrl(artifact.id, thumbnail) : null,
-    files: files.map((file) => ({ ...file, url: fileUrl(artifact.id, file.path) })),
+    files: files.map((file) => ({
+      ...file,
+      url: fileUrl(artifact.id, file.path),
+      preview: file.preview ? fileUrl(artifact.id, file.preview) : null,
+    })),
   };
 }
+
+const isCategoryList = (list) =>
+  Array.isArray(list) &&
+  list.length <= MAX_CATEGORIES &&
+  list.every(
+    (name) => typeof name === 'string' && name.trim() && name.length <= MAX_CATEGORY_LENGTH
+  );
+
+/** What a write fails with when the folder is mounted or owned read-only. */
+const NOT_WRITABLE = new Set(['EACCES', 'EPERM', 'EROFS']);
 
 /**
  * @param {import('fastify').FastifyInstance} app
@@ -105,6 +125,20 @@ export async function registerArtifactRoutes(app, opts = {}) {
     const artifact = await store.get(request.params.id);
     if (!artifact) return reply.code(404).send(NOT_FOUND);
     return present(artifact);
+  });
+
+  app.put('/api/artifacts/:id/categories', async (request, reply) => {
+    const list = request.body?.categories;
+    if (!isCategoryList(list)) return reply.code(400).send({ error: 'INVALID_CATEGORIES' });
+    try {
+      const artifact = await store.setCategories(request.params.id, list);
+      if (!artifact) return reply.code(404).send(NOT_FOUND);
+      return present(artifact);
+    } catch (error) {
+      if (!NOT_WRITABLE.has(error.code)) throw error;
+      request.log.warn({ err: error }, 'the artifacts folder is not writable');
+      return reply.code(503).send({ error: 'READ_ONLY', message: 'The folder is read-only.' });
+    }
   });
 
   // In its own scope so `reply.sendFile` (ranges, so a video can seek) does

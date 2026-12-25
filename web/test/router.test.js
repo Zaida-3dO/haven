@@ -154,19 +154,21 @@ function harness({ url = '/', pages: definitions = [], scheduler = null } = {}) 
 
   const listeners = new Map();
   const [pathname, hash = ''] = url.split('#');
+  const move = (next) => {
+    const at = new URL(next, 'http://dashboard.invalid');
+    Object.assign(target.location, { pathname: at.pathname, search: at.search, hash: '' });
+  };
   const target = {
     location: { pathname, search: '', hash: hash ? `#${hash}` : '' },
     history: {
       calls: [],
       pushState(_s, _t, next) {
         this.calls.push(['push', next]);
-        target.location.pathname = next.split(/[?#]/)[0];
-        target.location.hash = '';
+        move(next);
       },
       replaceState(_s, _t, next) {
         this.calls.push(['replace', next]);
-        target.location.pathname = next.split(/[?#]/)[0];
-        target.location.hash = '';
+        move(next);
       },
     },
     scrolled: 0,
@@ -337,6 +339,44 @@ test('ctx.setTitle changes the title only while that page is showing', () => {
   router.navigate('/');
   saved.setTitle('Too late');
   assert.equal(documentRef.title, 'Haven');
+});
+
+// ── a page's filters ─────────────────────────────────────────────────────
+
+test('a page reads its query and keeps its filters in the address', () => {
+  const seen = [];
+  let latest;
+  const page = {
+    ...GUIDE,
+    update: (_body, ctx) => {
+      latest = ctx;
+      seen.push(ctx.search);
+    },
+    render: (_body, ctx) => {
+      latest = ctx;
+      seen.push(ctx.search);
+    },
+  };
+  const { router, target } = harness({ url: '/guide', pages: [page] });
+
+  router.navigate('/guide?group=type');
+  latest.setSearch('?q=a', { replace: true });
+  latest.setSearch('?q=ab');
+
+  // Drawn once per navigation, never for a change the page made itself.
+  assert.deepEqual(seen, ['', '?group=type']);
+  assert.equal(target.location.search, '?q=ab');
+  assert.deepEqual(target.history.calls.slice(1), [
+    ['replace', '/guide?q=a'],
+    ['push', '/guide?q=ab'],
+  ]);
+
+  // A page that has been left cannot move the address.
+  const stale = latest;
+  router.navigate('/guide/house');
+  stale.setSearch('?q=old');
+  assert.equal(target.location.pathname, '/guide/house');
+  assert.equal(target.location.search, '');
 });
 
 // ── same page, new sub-path ──────────────────────────────────────────────

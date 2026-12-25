@@ -5,7 +5,15 @@
  */
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -36,7 +44,7 @@ before(async () => {
     id: CARD,
     title: 'Example clip',
     description: 'Two cuts.',
-    tags: ['demo'],
+    categories: ['  Product   demo ', 'product demo', 'Clips', 7],
     created: '2026-01-02',
     thumbnail: 'poster.png',
     files: [{ path: 'wide.mp4', label: 'Widescreen' }, 'tall.mp4', 'gone.mp4', '../outside.txt'],
@@ -51,7 +59,7 @@ before(async () => {
   write('Reports/deep/page/artifact.json', {
     id: PAGE,
     title: 'Example report',
-    section: 'Research',
+    categories: ['Research'],
     created: '2026-03-04',
     files: ['out/report.html'],
   });
@@ -89,10 +97,10 @@ describe('the listing', () => {
 
     assert.equal(body.configured, true);
     assert.deepEqual(
-      body.items.map((i) => [i.title, i.section, i.kind, i.folder]),
+      body.items.map((i) => [i.title, i.categories, i.kind, i.folder]),
       [
-        ['Example report', 'Research', 'page', 'Reports/deep/page'],
-        ['Example clip', 'Videos', 'video', 'Videos/clip'],
+        ['Example report', ['Research'], 'page', 'Reports/deep/page'],
+        ['Example clip', ['Product demo', 'Clips'], 'video', 'Videos/clip'],
       ]
     );
 
@@ -139,6 +147,83 @@ describe('the listing', () => {
     assert.equal(body.configured, false);
     assert.deepEqual(body.items, []);
   });
+});
+
+describe('categories', () => {
+  const put = (id, payload, headers) =>
+    app.inject({ method: 'PUT', url: `/api/artifacts/${id}/categories`, payload, headers });
+  const manifest = () => JSON.parse(readFileSync(join(root, 'Videos/clip/artifact.json'), 'utf8'));
+
+  test('saves the choice to the manifest, spelt the way the library spells it', async () => {
+    const res = await put(CARD, { categories: ['research', ' New   one ', 'RESEARCH'] });
+
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.json().categories, ['Research', 'New one']);
+    assert.deepEqual(manifest().categories, ['Research', 'New one']);
+    // Nothing else in the manifest is touched, and the next listing has it.
+    assert.equal(manifest().files.length, 4);
+    assert.deepEqual((await get(`/api/artifacts/${CARD}`)).json().categories, [
+      'Research',
+      'New one',
+    ]);
+
+    assert.deepEqual((await put(CARD, { categories: [] })).json().categories, []);
+  });
+
+  test('reads the older spelling, and drops it once a choice is saved', async () => {
+    const path = join(root, 'Old/one/artifact.json');
+    const id = CARD.replace(/1/g, '5');
+    write('Old/one/f.png', 'png');
+    write('Old/one/artifact.json', {
+      id,
+      title: 'Older',
+      section: 'Research',
+      tags: ['promo'],
+      files: ['f.png'],
+    });
+    const fresh = await buildServer({ logger: false, db, artifacts: { dir: root } });
+    const url = `/api/artifacts/${id}`;
+
+    assert.deepEqual((await fresh.inject(url)).json().categories, ['Research', 'promo']);
+    await fresh.inject({ method: 'PUT', url: `${url}/categories`, payload: { categories: [] } });
+    const saved = JSON.parse(readFileSync(path, 'utf8'));
+    assert.deepEqual([saved.categories, saved.section, saved.tags], [[], undefined, undefined]);
+    await fresh.close();
+    rmSync(join(root, 'Old'), { recursive: true });
+  });
+
+  test('refuses what is not a short list of names, or not an artifact', async () => {
+    const before = manifest();
+    const bad = [
+      {},
+      { categories: 'Research' },
+      { categories: [1] },
+      { categories: [' '] },
+      { categories: ['x'.repeat(41)] },
+      { categories: Array.from({ length: 31 }, (_, i) => `c${i}`) },
+    ];
+    for (const payload of bad) {
+      assert.equal((await put(CARD, payload)).statusCode, 400, JSON.stringify(payload));
+    }
+    assert.equal((await put('nope', { categories: [] })).statusCode, 404);
+    // A page from the library cannot edit it: its requests have no origin.
+    assert.equal((await put(CARD, { categories: ['x'] }, { origin: 'null' })).statusCode, 403);
+    assert.deepEqual(manifest(), before);
+  });
+
+  test(
+    'says so when the folder is read-only',
+    { skip: process.platform === 'win32' || process.getuid?.() === 0 },
+    async (t) => {
+      const folder = join(root, 'Videos/clip');
+      chmodSync(folder, 0o555);
+      t.after(() => chmodSync(folder, 0o755));
+
+      const res = await put(CARD, { categories: ['x'] });
+      assert.equal(res.statusCode, 503);
+      assert.equal(res.json().error, 'READ_ONLY');
+    }
+  );
 });
 
 describe('the files', () => {
@@ -244,10 +329,20 @@ describe('publishing', () => {
     make('in/results/unused.png', 'u');
     make('in/make.py', 'source');
 
+    const pictured = [];
     const options = {
       root: join(work, 'library'),
       folder: 'Models/comparison',
       title: 'Example comparison',
+      categories: ['Models'],
+      // A stand-in for the browser that pictures each page.
+      shoot: async (pages) => {
+        for (const { source, target } of pages) {
+          pictured.push(source);
+          writeFileSync(target, 'shot');
+        }
+        return new Set(pages.map((page) => page.target));
+      },
       files: [{ path: join(work, 'in/out/compare.html'), label: 'Side by side' }],
       sources: [join(work, 'in/make.py')],
       run: () => ({ status: 1 }),
@@ -263,17 +358,25 @@ describe('publishing', () => {
     assert.equal(clean.copied, 2); // the page and its source, never the absolute path
     options.reach = join(work, 'in');
     const first = await publishArtifact(options);
+    const store = createArtifactStore({ dir: options.root });
+    await store.setCategories(first.id, ['Charts']);
     const second = await publishArtifact({ ...options, title: 'Renamed' });
 
     assert.equal(first.id, second.id);
-    const store = createArtifactStore({ dir: options.root });
-    const artifact = await store.get(first.id);
+    const artifact = await createArtifactStore({ dir: options.root }).get(first.id);
     assert.equal(artifact.title, 'Renamed');
-    assert.equal(artifact.section, 'Models');
+    // What was chosen on the page survives a republish.
+    assert.deepEqual(artifact.categories, ['Charts']);
     assert.deepEqual(
-      artifact.files.map((f) => [f.path, f.label]),
-      [['out/compare.html', 'Side by side']]
+      artifact.files.map((f) => [f.path, f.label, f.preview]),
+      [['out/compare.html', 'Side by side', 'preview-1.jpg']]
     );
+    // Pictured from the copy, so the preview shows what is served.
+    assert.equal(pictured.at(-1), join(first.folder, 'out', 'compare.html'));
+    // Published again from a machine with no browser, the picture stays.
+    await publishArtifact({ ...options, shoot: async () => new Set() });
+    const again = await createArtifactStore({ dir: options.root }).get(first.id);
+    assert.equal(again.files[0].preview, 'preview-1.jpg');
     const at = (path) => existsSync(join(first.folder, path));
     assert.deepEqual(
       ['results/a b.png', 'results/c.mp4', '_source/make.py', 'results/unused.png'].map(at),

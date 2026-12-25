@@ -21,9 +21,10 @@ artifacts/
       _source/        never listed, never served: keep what you edit from here
 ```
 
-The first folder level (`Videos`) is the section on the page, unless the
-manifest says otherwise. Below an artifact folder, everything belongs to that
-artifact. Folders starting with `.` or `_` are not scanned.
+Folders are only for keeping the library tidy on disk: how the page groups
+things comes from each manifest's categories. Below an artifact folder,
+everything belongs to that artifact. Folders starting with `.` or `_` are not
+scanned.
 
 ## The manifest
 
@@ -32,8 +33,7 @@ artifact. Folders starting with `.` or `_` are not scanned.
   "id": "3f0c1f6e-8b1a-4f2e-9a3d-1c2b3a4d5e6f",
   "title": "Launch clip",
   "description": "Widescreen and phone cuts.",
-  "section": "Videos",
-  "tags": ["promo"],
+  "categories": ["Promo", "Product"],
   "created": "2026-01-31",
   "thumbnail": "thumb.jpg",
   "files": [
@@ -52,19 +52,44 @@ folder, with `/`. The first file decides the artifact's type:
 | Video | mp4 webm mov m4v | a player |
 | Audio | mp3 wav ogg m4a | a player |
 | PDF | pdf | the document |
-| Web page | html htm | a button that opens it in a new tab |
+| Web page | html htm | a picture of the page and a button that opens it in a new tab |
+
+A file may name a `preview`, a picture of it in the artifact's folder. Web
+pages use it for that large picture.
+
+## The page
+
+The list is grouped by category (an artifact with several appears under each) or
+by type, and can be searched, sorted and narrowed to some categories or types.
+All of that is in the address, for example
+`/artifacts?group=type&category=Promo`, so a bookmark or a refresh comes back to
+the same view.
+
+## Categories
+
+On an artifact's own view, categories can be added and removed. That rewrites
+its `artifact.json`, so **the folder has to be writable by Haven**. With a
+read-only folder everything else works and saving says it did not save.
+
+Anyone who can open the dashboard can change categories; it is the only thing
+about an artifact that can be changed from the browser.
 
 ## Publishing
 
 ```sh
 node scripts/publish-artifact.mjs --root <artifacts dir> \
-  --folder Videos/launch-clip --title "Launch clip" --tags promo \
+  --folder Videos/launch-clip --title "Launch clip" --categories Promo,Product \
   wide.mp4=Widescreen tall.mp4=Phone --source edit-project.json
 ```
 
 It copies the files (and whatever an HTML file points at with relative paths),
 makes a thumbnail when `ffmpeg` is installed, and writes the manifest.
-Publishing to the same folder again updates it and keeps its id.
+Publishing to the same folder again updates it and keeps its id and its
+categories.
+
+Previews of web pages need a browser that Playwright can drive (its own
+Chromium, or an installed Edge or Chrome). Without one the pages are published
+without previews.
 
 A page may only pull in files from its own folder. If it points further, say
 `../images/`, publishing stops and lists them; `--reach <folder>` allows that

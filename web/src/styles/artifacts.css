@@ -1,4 +1,4 @@
-/* The artifacts page: a toolbar, sections of cards, and one-artifact view. */
+/* The artifacts page: a toolbar, groups of cards, and one-artifact view. */
 
 /* ── The list ─────────────────────────────────────────────────────────── */
 
@@ -92,12 +92,186 @@
   font-size: 0.85rem;
 }
 
-/* ── One artifact ─────────────────────────────────────────────────────── */
+/* ── Ways back ───────────────────────────────────────────────────────── */
+
+.art-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--haven-space-2);
+  margin-bottom: var(--haven-space-4);
+}
+
+.art-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--haven-space-2);
+  min-height: 44px;
+  padding: 0 var(--haven-space-4);
+  border: 1px solid var(--haven-border);
+  border-radius: var(--haven-radius-pill);
+  background: var(--haven-surface);
+  color: var(--haven-fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.art-back:hover {
+  border-color: var(--haven-accent);
+  color: var(--haven-accent);
+}
+
+.art-back svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.art-back:focus-visible,
+.art-chip:focus-visible,
+.art-segment__choice:focus-visible,
+.art-clear:focus-visible,
+.art-tag__remove:focus-visible {
+  outline: 2px solid var(--haven-focus);
+  outline-offset: 2px;
+}
 
 .art-title {
-  margin: var(--haven-space-3) 0 var(--haven-space-2);
+  margin: 0 0 var(--haven-space-3);
   overflow-wrap: anywhere;
 }
+
+/* ── Grouping, filters and categories ───────────────────────────────── */
+
+.art-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--haven-space-1);
+  padding: 3px;
+  border: 1px solid var(--haven-border);
+  border-radius: var(--haven-radius-pill);
+  background: var(--haven-surface);
+}
+
+.art-segment__label {
+  padding: 0 var(--haven-space-2) 0 var(--haven-space-3);
+  color: var(--haven-muted);
+  font-size: 0.85rem;
+}
+
+.art-segment__choice {
+  min-height: 36px;
+  padding: 0 var(--haven-space-3);
+  border: 0;
+  border-radius: var(--haven-radius-pill);
+  background: transparent;
+  color: var(--haven-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.art-chips,
+.art-categories,
+.art-suggest,
+.art-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--haven-space-2);
+}
+
+.art-chips {
+  margin-bottom: var(--haven-space-2);
+}
+
+.art-chips__label {
+  min-width: 6.5rem;
+  color: var(--haven-muted);
+  font-size: 0.85rem;
+}
+
+.art-chip,
+.art-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--haven-space-3);
+  border: 1px solid var(--haven-border);
+  border-radius: var(--haven-radius-pill);
+  background: var(--haven-surface);
+  color: var(--haven-fg);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.art-chip {
+  cursor: pointer;
+}
+
+.art-chip:hover {
+  border-color: var(--haven-accent);
+}
+
+.art-chip[aria-pressed='true'],
+.art-segment__choice[aria-pressed='true'] {
+  border-color: var(--haven-accent);
+  background: var(--haven-accent);
+  color: var(--haven-accent-fg);
+}
+
+.art-clear {
+  margin-left: var(--haven-space-3);
+  padding: var(--haven-space-1) var(--haven-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--haven-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.art-categories {
+  margin-bottom: var(--haven-space-4);
+}
+
+.art-tag {
+  gap: var(--haven-space-1);
+  padding-right: var(--haven-space-1);
+}
+
+.art-tag__remove {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--haven-muted);
+  font: inherit;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.art-tag__remove:hover {
+  background: var(--haven-surface-hover);
+  color: var(--haven-fg);
+}
+
+.art-chip--add {
+  border-style: dashed;
+}
+
+.art-suggest {
+  flex-basis: 100%;
+}
+
+.art-categories .art-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* ── One artifact ─────────────────────────────────────────────────────── */
 
 .art-description {
   margin: 0 0 var(--haven-space-2);
@@ -111,10 +285,6 @@
   flex-wrap: wrap;
   gap: var(--haven-space-2);
   margin-bottom: var(--haven-space-3);
-}
-
-.art-actions {
-  margin-top: var(--haven-space-3);
 }
 
 .art-tab,
@@ -163,4 +333,21 @@ video.art-media {
   height: 75vh;
   border: 1px solid var(--haven-border);
   border-radius: var(--haven-radius-sm);
+}
+
+/* A picture of a page: the width of the column, up to its own size. */
+.art-preview {
+  display: block;
+  max-width: 1100px;
+}
+
+.art-preview img {
+  border: 1px solid var(--haven-border);
+}
+
+/* On a phone the label takes its own line, so the chips get the width. */
+@media (max-width: 600px) {
+  .art-chips__label {
+    flex-basis: 100%;
+  }
 }

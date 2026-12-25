@@ -3,7 +3,7 @@
  * Publish an artifact. See docs/ARTIFACTS.md.
  *
  *   node scripts/publish-artifact.mjs --root <dir> --folder Videos/launch-clip \
- *     --title "Launch clip" --description "…" --tags promo,video \
+ *     --title "Launch clip" --description "…" --categories Helm,Video \
  *     wide.mp4=Widescreen tall.mp4=Phone
  */
 
@@ -17,8 +17,7 @@ const { values, positionals } = parseArgs({
     folder: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string' },
-    section: { type: 'string' },
-    tags: { type: 'string' },
+    categories: { type: 'string' },
     created: { type: 'string' },
     thumb: { type: 'string' },
     reach: { type: 'string' },
@@ -39,11 +38,7 @@ try {
     folder: values.folder,
     title: values.title,
     description: values.description,
-    section: values.section,
-    tags: values.tags
-      ?.split(',')
-      .map((tag) => tag.trim())
-      .filter(Boolean),
+    categories: values.categories?.split(','),
     created: values.created,
     thumbnail: values.thumb,
     sources: values.source,

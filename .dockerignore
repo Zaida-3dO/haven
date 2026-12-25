@@ -12,6 +12,7 @@ data
 !.env.example
 config/*.json
 !config/*.example.json
+config/artifacts
 certs
 docs
 screenshots

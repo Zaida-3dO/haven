@@ -193,7 +193,22 @@ export function createHeader({
 
   guide.append(guideIcon, guideText);
 
-  el.append(brand, search, guide, status);
+  // The artifacts page: finished things to look at. Same treatment as the guide.
+  const artifacts = doc.createElement('a');
+  artifacts.className = 'haven-header__artifacts';
+  artifacts.setAttribute('href', '/artifacts');
+  artifacts.setAttribute('aria-label', 'Artifacts');
+  const artifactsIcon = doc.createElement('span');
+  artifactsIcon.className = 'haven-header__artifacts-icon';
+  artifactsIcon.setAttribute('aria-hidden', 'true');
+  const stack = strokeIcon(doc, STACK_PATH);
+  if (stack) artifactsIcon.append(stack);
+  const artifactsText = doc.createElement('span');
+  artifactsText.className = 'haven-header__artifacts-text';
+  artifactsText.textContent = 'Artifacts';
+  artifacts.append(artifactsIcon, artifactsText);
+
+  el.append(brand, search, artifacts, guide, status);
 
   return {
     el,
@@ -209,7 +224,13 @@ export default { createHeader };
 /** The guide's book icon (the same drawing the guide uses), built as SVG nodes. */
 const BOOK_PATH = 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 1h12v-3M9 7.5h6';
 
+const STACK_PATH = 'M12 4 4 8l8 4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4';
+
 function bookIcon(doc) {
+  return strokeIcon(doc, BOOK_PATH);
+}
+
+function strokeIcon(doc, d) {
   // The icon only repeats the word, so a document that cannot draw SVG (a
   // test double) just goes without it.
   if (typeof doc.createElementNS !== 'function') return null;
@@ -220,7 +241,7 @@ function bookIcon(doc) {
   icon.setAttribute('aria-hidden', 'true');
   icon.setAttribute('focusable', 'false');
   const path = doc.createElementNS(ns, 'path');
-  path.setAttribute('d', BOOK_PATH);
+  path.setAttribute('d', d);
   icon.append(path);
   return icon;
 }

@@ -41,6 +41,7 @@ import { definePageWidget } from '../widgets/page/index.js';
 import { createRouter, isRoutablePath } from './router.js';
 import { pageRegistry } from '../pages/registry.js';
 import { guidePage } from '../pages/guide/page.js';
+import { artifactsPage } from '../pages/artifacts/page.js';
 import { libraryAnalyticsPage } from '../pages/library-analytics.js';
 import { HOME_3D_PREVIEW_URL } from '../widgets/iframe/definition.js';
 
@@ -127,6 +128,7 @@ export async function bootDashboard(
   // The Haven guide claims `/guide`. Only its small definition is imported here;
   // the parser, the model and the views load when somebody opens it.
   if (!pages.has(guidePage.id)) pages.register(guidePage);
+  if (!pages.has(artifactsPage.id)) pages.register(artifactsPage);
 
   const layoutClient = createLayoutClient();
   const instancesClient = instances ? null : createInstancesClient();

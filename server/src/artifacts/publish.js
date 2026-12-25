@@ -1,0 +1,248 @@
+/**
+ * Writing an artifact: copy the files into a folder under the artifacts root
+ * and write its manifest.
+ *
+ * An HTML file usually points at images beside it, or in a neighbouring
+ * folder. Those are found and copied too, keeping their relative positions, so
+ * the page still works from its new home. Only the page's own folder travels
+ * unless a wider one is named: a page can mention any path on the machine, and
+ * what is copied here is served to anyone on the network.
+ *
+ * Publishing to a folder that already holds an artifact updates it in place and
+ * keeps its id, so a link someone saved carries on working.
+ */
+
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { MANIFEST, kindOf, safeSegments } from './store.js';
+
+const REFERENCE =
+  /["'(]((?:\.\.?\/)*[^"'()<>\n?#]{1,240}?\.(?:png|jpe?g|gif|webp|avif|svg|mp4|webm|mov|m4v|mp3|wav|ogg|m4a|css|js|json|html?|pdf|woff2?))(?:[?#][^"'()<>\n]*)?["')]/gi;
+
+/** How far above the first file a reference may reach. */
+const MAX_CLIMB = 3;
+
+const isFile = async (path) => {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/** The local files an HTML (or CSS) file points at. */
+export async function referencesOf(path) {
+  const text = (await readFile(path, 'utf8')).replaceAll('\\/', '/');
+  const found = new Set();
+  for (const [, raw] of text.matchAll(REFERENCE)) {
+    let name = raw;
+    try {
+      name = decodeURIComponent(raw);
+    } catch {
+      // Not URL-encoded after all.
+    }
+    // Checked after decoding, so `%2F` cannot smuggle in an absolute path.
+    if (/^(?:[a-z][a-z0-9+.-]*:|[\\/])/i.test(name)) continue;
+    const target = resolve(dirname(path), name);
+    if (target !== resolve(path) && (await isFile(target))) found.add(target);
+  }
+  return [...found];
+}
+
+/** The named files and everything they need. */
+async function closure(paths) {
+  const all = new Set(paths);
+  for (const path of all) {
+    if (/\.(html?|css)$/i.test(path)) {
+      for (const reference of await referencesOf(path)) all.add(reference);
+    }
+  }
+  return [...all];
+}
+
+function commonFolder(paths) {
+  const split = paths.map((path) => dirname(path).split(sep));
+  const shared = [];
+  for (let i = 0; split.every((parts) => i < parts.length); i += 1) {
+    if (!split.every((parts) => parts[i] === split[0][i])) break;
+    shared.push(split[0][i]);
+  }
+  return shared.join(sep) || sep;
+}
+
+const slashed = (path) => path.split(sep).join('/');
+
+function isWithin(folder, path) {
+  const rest = relative(folder, path);
+  return rest !== '' && rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest);
+}
+
+/** Refuse a page that pulls in files from outside its own folder. */
+async function refuseStrays(needed, listed, reach) {
+  const homes = listed.filter((path) => /\.(html?|css)$/i.test(path)).map((path) => dirname(path));
+  if (reach) homes.push(resolve(reach));
+  const allowed = await Promise.all(homes.map((home) => realpath(home)));
+  const strays = [];
+  for (const path of needed) {
+    if (listed.includes(path)) continue;
+    const real = await realpath(path);
+    if (!allowed.some((home) => isWithin(home, real))) strays.push(path);
+  }
+  if (!strays.length) return;
+  const more = strays.length > 5 ? ` and ${strays.length - 5} more` : '';
+  throw new Error(
+    `a page points outside its own folder, at ${strays.slice(0, 5).join(', ')}${more}. ` +
+      'Pass --reach <folder> if those belong to it.'
+  );
+}
+
+/** An artifact is a leaf: one inside another is never listed. */
+async function refuseNesting(root, segments) {
+  for (let i = 1; i < segments.length; i += 1) {
+    const above = segments.slice(0, i);
+    if (await isFile(join(root, ...above, MANIFEST))) {
+      throw new Error(`"${above.join('/')}" is already an artifact: nothing inside it is listed`);
+    }
+  }
+  const destination = join(root, ...segments);
+  if (await isFile(join(destination, MANIFEST))) return;
+  let entries = [];
+  try {
+    entries = await readdir(destination, { recursive: true });
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const buried = entries.find((entry) => {
+    const parts = entry.split(sep);
+    return parts.at(-1) === MANIFEST && !parts.some((part) => /^[._]/.test(part));
+  });
+  if (buried) {
+    throw new Error(
+      `"${segments.join('/')}" holds other artifacts (${slashed(dirname(buried))}), which would disappear`
+    );
+  }
+}
+
+/** A small picture for the card, when ffmpeg is on the machine. */
+export function makeThumbnail(source, target, run = spawnSync) {
+  const kind = kindOf(source);
+  if (kind !== 'image' && kind !== 'video') return false;
+  const seek = kind === 'video' ? ['-ss', '2'] : [];
+  const result = run(
+    'ffmpeg',
+    [
+      '-y',
+      '-loglevel',
+      'error',
+      ...seek,
+      '-i',
+      source,
+      '-frames:v',
+      '1',
+      '-vf',
+      // Cropped from the top: the top of a tall infographic is its headline.
+      "scale=640:-2,crop=640:'min(ih,400)':0:0",
+      '-q:v',
+      '4',
+      target,
+    ],
+    { windowsHide: true }
+  );
+  return result.status === 0;
+}
+
+async function readExisting(folder) {
+  try {
+    return JSON.parse(await readFile(join(folder, MANIFEST), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+/**
+ * @param {object} opts
+ * @param {string} opts.root the artifacts root
+ * @param {string} opts.folder where under the root, e.g. `Videos/launch-clip`
+ * @param {string} opts.title
+ * @param {Array<{ path: string, label?: string }>} opts.files
+ * @param {string} [opts.description]
+ * @param {string} [opts.section]
+ * @param {string[]} [opts.tags]
+ * @param {string} [opts.created] ISO date
+ * @param {string} [opts.thumbnail] an image to use for the card
+ * @param {string[]} [opts.sources] kept in `_source/`: never listed or served
+ * @param {string} [opts.reach] a folder whose files a page may also pull in
+ * @param {typeof spawnSync} [opts.run]
+ */
+export async function publishArtifact(opts) {
+  const { root, folder, title, files, sources = [] } = opts;
+  if (!root || !folder || !title) throw new Error('root, folder and title are all needed');
+  if (!files?.length) throw new Error('at least one file is needed');
+  if (!safeSegments(folder)) throw new Error(`"${folder}" is not a usable folder name`);
+
+  const listed = files.map((file) => ({ ...file, path: resolve(file.path) }));
+  for (const { path } of listed) {
+    if (!(await isFile(path))) throw new Error(`no such file: ${path}`);
+  }
+
+  const paths = listed.map((file) => file.path);
+  const needed = await closure(paths);
+  await refuseStrays(needed, paths, opts.reach);
+  const base = commonFolder(needed);
+  if (slashed(relative(base, dirname(listed[0].path))).split('/').length > MAX_CLIMB) {
+    throw new Error(`the files reach too far apart to copy together (common folder: ${base})`);
+  }
+
+  const place = (path) => slashed(relative(base, path));
+  const unservable = needed.map(place).filter((path) => !safeSegments(path));
+  if (unservable.length) {
+    throw new Error(`these would never be served (leading . or _): ${unservable.join(', ')}`);
+  }
+
+  await refuseNesting(resolve(root), folder.split('/'));
+  const destination = join(resolve(root), ...folder.split('/'));
+  const existing = await readExisting(destination);
+
+  const copy = async (from, to) => {
+    await mkdir(dirname(to), { recursive: true });
+    if (resolve(from) !== resolve(to)) await copyFile(from, to);
+  };
+  for (const path of needed) await copy(path, join(destination, ...place(path).split('/')));
+  for (const path of sources) {
+    await copy(resolve(path), join(destination, '_source', basename(path)));
+  }
+
+  // The card's picture must not land on top of a published file of that name.
+  const taken = new Set(needed.map((path) => place(path).toLowerCase()));
+  const cardName = (extension) => {
+    let name = 'thumb';
+    while (taken.has(`${name}${extension}`)) name += '-card';
+    return `${name}${extension}`;
+  };
+
+  let thumbnail = existing?.thumbnail ?? null;
+  if (opts.thumbnail) {
+    thumbnail = cardName(extname(opts.thumbnail).toLowerCase());
+    await copy(resolve(opts.thumbnail), join(destination, thumbnail));
+  } else {
+    const name = cardName('.jpg');
+    if (makeThumbnail(listed[0].path, join(destination, name), opts.run)) thumbnail = name;
+  }
+
+  const manifest = {
+    id: existing?.id ?? randomUUID(),
+    title,
+    description: opts.description ?? existing?.description ?? '',
+    ...(opts.section ? { section: opts.section } : {}),
+    tags: opts.tags ?? existing?.tags ?? [],
+    created: opts.created ?? existing?.created ?? new Date().toISOString().slice(0, 10),
+    ...(thumbnail ? { thumbnail } : {}),
+    files: listed.map(({ path, label }) => ({ path: place(path), ...(label ? { label } : {}) })),
+  };
+  await writeFile(join(destination, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+
+  return { id: manifest.id, folder: destination, copied: needed.length + sources.length };
+}

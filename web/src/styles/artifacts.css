@@ -1,0 +1,243 @@
+/* The artifacts page: a toolbar, sections of cards, and one-artifact view. */
+
+/* ── The header's Artifacts link ──────────────────────────────────────── */
+
+.haven-header__artifacts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--haven-space-2);
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 var(--haven-space-3);
+  border-radius: var(--haven-radius-pill);
+  color: var(--haven-fg-secondary);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.haven-header__artifacts:hover {
+  color: var(--haven-accent);
+}
+
+.haven-header__artifacts:focus-visible {
+  outline: 2px solid var(--haven-focus);
+  outline-offset: 2px;
+}
+
+.haven-header__artifacts-icon {
+  display: inline-flex;
+}
+
+.haven-header__artifacts-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* The header is full on a phone: the glyph stays, the name is in aria-label. */
+@media (max-width: 719px) {
+  .haven-header__artifacts {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .haven-header__artifacts-text {
+    display: none;
+  }
+}
+
+/* With two page links there is no room for the guide's word on a narrow phone:
+   both become glyphs, or the account button is pushed off the screen. */
+@media (max-width: 439px) {
+  .haven-header__guide {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .haven-header__guide-text {
+    display: none;
+  }
+}
+
+/* The smallest phones: the extra link only fits if the gaps give way. */
+@media (max-width: 359px) {
+  .haven-header {
+    gap: var(--haven-space-1);
+    padding: 0 var(--haven-space-2);
+  }
+
+  .haven-header__status {
+    gap: var(--haven-space-2);
+  }
+}
+
+/* ── The list ─────────────────────────────────────────────────────────── */
+
+.art-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--haven-space-2);
+  margin-bottom: var(--haven-space-3);
+}
+
+.art-control {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 var(--haven-space-3);
+  border: 1px solid var(--haven-border);
+  border-radius: var(--haven-radius-sm);
+  background: var(--haven-surface);
+  color: var(--haven-fg);
+  font: inherit;
+}
+
+.art-control--search {
+  flex: 1 1 220px;
+}
+
+.art-note {
+  margin: 0 0 var(--haven-space-3);
+  color: var(--haven-muted);
+  overflow-wrap: anywhere;
+}
+
+.art-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--haven-space-4);
+}
+
+.art-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--haven-border);
+  border-radius: var(--haven-radius);
+  background: var(--haven-surface);
+  color: var(--haven-fg);
+  text-decoration: none;
+}
+
+.art-card:hover {
+  background: var(--haven-surface-hover);
+  border-color: var(--haven-accent);
+}
+
+.art-card:focus-visible {
+  outline: 2px solid var(--haven-focus);
+  outline-offset: 2px;
+}
+
+.art-thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--haven-bg);
+}
+
+.art-thumb img,
+.art-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.art-thumb__kind {
+  color: var(--haven-muted);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.art-card__title {
+  padding: var(--haven-space-3) var(--haven-space-3) 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.art-card__meta {
+  padding: var(--haven-space-1) var(--haven-space-3) var(--haven-space-3);
+  color: var(--haven-muted);
+  font-size: 0.85rem;
+}
+
+/* ── One artifact ─────────────────────────────────────────────────────── */
+
+.art-title {
+  margin: var(--haven-space-3) 0 var(--haven-space-2);
+  overflow-wrap: anywhere;
+}
+
+.art-description {
+  margin: 0 0 var(--haven-space-2);
+  max-width: 72ch;
+  color: var(--haven-fg-secondary);
+}
+
+.art-tabs,
+.art-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--haven-space-2);
+  margin-bottom: var(--haven-space-3);
+}
+
+.art-actions {
+  margin-top: var(--haven-space-3);
+}
+
+.art-tab,
+.art-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--haven-space-4);
+  border: 1px solid var(--haven-border);
+  border-radius: var(--haven-radius-pill);
+  background: var(--haven-surface);
+  color: var(--haven-fg);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.art-tab[aria-pressed='true'],
+.art-button {
+  border-color: var(--haven-accent);
+  background: var(--haven-accent);
+  color: var(--haven-accent-fg);
+}
+
+.art-button--quiet {
+  border-color: var(--haven-border);
+  background: var(--haven-surface);
+  color: var(--haven-fg);
+}
+
+.art-media {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: var(--haven-radius-sm);
+}
+
+video.art-media {
+  width: 100%;
+  max-height: 75vh;
+  background: #000;
+}
+
+.art-document {
+  width: 100%;
+  height: 75vh;
+  border: 1px solid var(--haven-border);
+  border-radius: var(--haven-radius-sm);
+}

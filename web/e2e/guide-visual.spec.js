@@ -182,12 +182,4 @@ test.describe('finding and reading on a phone', () => {
     await expect(page.locator('.guide-hero')).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
   });
-
-  test('the header says Guide in words', async ({ page }) => {
-    await page.goto('/');
-    const link = page.getByRole('link', { name: 'Haven guide' });
-    await expect(link).toContainText('Guide');
-    const box = await link.boundingBox();
-    expect(box.height).toBeGreaterThanOrEqual(44);
-  });
 });

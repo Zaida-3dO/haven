@@ -60,10 +60,6 @@
 
 .guide--d [data-hue='clay'],
 .guide--d[data-hue='clay'],
-.haven-header__guide {
-  --guide-hue: #d4774a;
-}
-
 .guide--d [data-hue='green'],
 .guide--d[data-hue='green'] {
   --guide-hue: #3f9b68;
@@ -1924,30 +1920,6 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-/* ── The header's Guide link: a book and the word ─────────────────────── */
-
-.haven-header__guide-icon {
-  display: inline-flex;
-  color: color-mix(in oklab, #d4774a 70%, var(--haven-fg));
-}
-
-.haven-header__guide-icon .guide-icon {
-  width: 20px;
-  height: 20px;
-}
-
-/* A book on its own is a riddle: the word stays whenever there is room for it. */
-.haven-header__guide {
-  min-height: 44px;
-}
-
-@media (max-width: 359px) {
-  .haven-header__guide-icon {
-    min-width: 44px;
-    justify-content: center;
-  }
 }
 
 /* ── Motion: only what carries information ────────────────────────────── */

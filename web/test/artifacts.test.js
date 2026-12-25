@@ -100,7 +100,7 @@ describe('the page', () => {
     assert.equal(byTag('video').length, 1);
 
     artifactsPage.update(body, ctx(['nope']));
-    assert.match(byClass('art-note')[0].textContent, /no artifact/);
+    assert.match(byClass('art-note')[0].textContent, /no artefact/);
   });
 
   test('a load that lands late does not undo a move to one artifact', () => {

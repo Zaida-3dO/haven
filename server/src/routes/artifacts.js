@@ -83,6 +83,13 @@ export async function registerArtifactRoutes(app, opts = {}) {
     logger: app.log,
   });
 
+  // The British spelling reaches the same page.
+  for (const path of ['/artefacts', '/artefacts/*']) {
+    app.get(path, (request, reply) =>
+      reply.redirect(request.url.replace('artefacts', 'artifacts'), 302)
+    );
+  }
+
   app.get('/api/artifacts', async (request, reply) => {
     reply.header('cache-control', 'no-store');
     const all = await store.all();

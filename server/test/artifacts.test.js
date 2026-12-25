@@ -115,6 +115,18 @@ describe('the listing', () => {
     assert.equal((await get('/api/artifacts/nope')).statusCode, 404);
   });
 
+  test('the British spelling is sent to the page', async () => {
+    const cases = [
+      ['/artefacts', '/artifacts'],
+      [`/artefacts/${PAGE}?a=1`, `/artifacts/${PAGE}?a=1`],
+    ];
+    for (const [from, to] of cases) {
+      const res = await get(from);
+      assert.equal(res.statusCode, 302, from);
+      assert.equal(res.headers.location, to);
+    }
+  });
+
   test('says so when there is no artifacts folder', async (t) => {
     const bare = await buildServer({
       logger: false,

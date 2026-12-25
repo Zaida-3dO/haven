@@ -15,7 +15,8 @@ services:
       - ./config:/app/config:ro
       # Optional: the /artifacts page. Point this at a folder of artifacts
       # (docs/ARTIFACTS.md) and set HAVEN_ARTIFACTS_DIR=/app/artifacts.
-      # - /path/to/artifacts:/app/artifacts:ro
+      # Editing categories on the page needs it writable; add :ro to forbid that.
+      # - /path/to/artifacts:/app/artifacts
     env_file:
       - .env
     environment:

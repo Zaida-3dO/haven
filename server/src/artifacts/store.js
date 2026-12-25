@@ -6,19 +6,34 @@
  * artifacts without ever being listed or served. Adding one is adding a folder,
  * so there is no central registry for two writers to fight over.
  *
- * The folder is only read. It is scanned on demand and the result kept for a
- * few seconds, so a newly added artifact shows up without a restart.
+ * The folder is scanned on demand and the result kept for a few seconds, so a
+ * newly added artifact shows up without a restart. The one thing written back
+ * is an artifact's list of categories, into its own manifest.
  *
  * See docs/ARTIFACTS.md for the manifest format.
  */
 
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import {
+  chmod,
+  chown,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 
 export const MANIFEST = 'artifact.json';
 
 /** How long a scan is reused. Short: it only absorbs one page load's requests. */
 export const SCAN_TTL_MS = 10_000;
+
+export const MAX_CATEGORIES = 30;
+export const MAX_CATEGORY_LENGTH = 40;
 
 const MAX_DEPTH = 6;
 const MAX_MANIFEST_BYTES = 256 * 1024;
@@ -71,6 +86,19 @@ export async function resolveInside(folder, relative) {
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
+/** Category names, tidied, each once whatever its capitals. */
+export function cleanCategories(list) {
+  const seen = new Map();
+  for (const entry of Array.isArray(list) ? list : []) {
+    const name = text(entry).replace(/\s+/g, ' ').slice(0, MAX_CATEGORY_LENGTH);
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  }
+  return [...seen.values()].slice(0, MAX_CATEGORIES);
+}
+
+const readManifest = async (path) =>
+  JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''));
+
 async function fileSize(folder, relative) {
   const found = await resolveInside(folder, relative);
   return found ? (await stat(found.file)).size : null;
@@ -82,7 +110,7 @@ async function readArtifact(folder, relativeFolder) {
   let manifest;
   try {
     if ((await stat(path)).size > MAX_MANIFEST_BYTES) return { problem: 'manifest is too large' };
-    manifest = JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''));
+    manifest = await readManifest(path);
   } catch {
     return { problem: 'manifest is not readable JSON' };
   }
@@ -97,7 +125,9 @@ async function readArtifact(folder, relativeFolder) {
     const size = await fileSize(folder, relative);
     if (size === null) continue;
     const label = text(entry?.label) || relative.slice(relative.lastIndexOf('/') + 1);
-    files.push({ path: relative, label, kind: kindOf(relative), size });
+    let preview = text(entry?.preview);
+    if (!preview || (await fileSize(folder, preview)) === null) preview = null;
+    files.push({ path: relative, label, kind: kindOf(relative), size, preview });
   }
   if (files.length === 0) return { problem: 'none of the listed files exist' };
 
@@ -112,8 +142,7 @@ async function readArtifact(folder, relativeFolder) {
       id: manifest.id.toLowerCase(),
       title,
       description: text(manifest.description),
-      section: text(manifest.section) || relativeFolder.split('/')[0] || 'Other',
-      tags: (Array.isArray(manifest.tags) ? manifest.tags : []).map(text).filter(Boolean),
+      categories: cleanCategories(manifest.categories),
       created: new Date(created).toISOString(),
       folder: relativeFolder,
       kind: files[0].kind,
@@ -161,6 +190,26 @@ async function scan(root, logger) {
 }
 
 /**
+ * Replace one manifest without ever leaving half of it on disk. The folder is
+ * also reached over a file share, so the new file keeps the old one's owner and
+ * permissions where the system allows.
+ */
+async function rewriteManifest(folder, change) {
+  const path = join(folder, MANIFEST);
+  const next = change(await readManifest(path));
+  const before = await stat(path);
+  const draft = join(folder, `.${MANIFEST}.${randomUUID()}`);
+  try {
+    await writeFile(draft, `${JSON.stringify(next, null, 2)}\n`);
+    await chown(draft, before.uid, before.gid).catch(() => {});
+    await chmod(draft, before.mode & 0o777);
+    await rename(draft, path);
+  } finally {
+    await rm(draft, { force: true });
+  }
+}
+
+/**
  * @param {object} opts
  * @param {string} [opts.dir] the artifacts root
  * @param {() => number} [opts.now]
@@ -187,10 +236,34 @@ export function createArtifactStore({ dir, now = Date.now, ttlMs = SCAN_TTL_MS, 
     return pending;
   }
 
+  const get = async (id) => (await all())?.get(String(id).toLowerCase()) ?? null;
+
+  async function save(id, categories) {
+    const artifact = await get(id);
+    if (!artifact) return null;
+    // One spelling per category across the library.
+    const known = new Map();
+    for (const other of (await all()).values()) {
+      if (other.id === artifact.id) continue;
+      for (const name of other.categories) known.set(name.toLowerCase(), name);
+    }
+    const next = cleanCategories(categories).map((name) => known.get(name.toLowerCase()) ?? name);
+    await rewriteManifest(artifact.dir, (manifest) => ({ ...manifest, categories: next }));
+    pending = null;
+    return get(id);
+  }
+
+  // One write at a time, so two edits cannot read the same manifest.
+  let writes = Promise.resolve();
+
   return {
     all,
-    async get(id) {
-      return (await all())?.get(String(id).toLowerCase()) ?? null;
+    get,
+    /** The artifact with its new categories, or null when there is no such one. */
+    setCategories(id, categories) {
+      const run = writes.then(() => save(id, categories));
+      writes = run.catch(() => {});
+      return run;
     },
   };
 }

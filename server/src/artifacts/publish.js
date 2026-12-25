@@ -9,14 +9,16 @@
  * what is copied here is served to anyone on the network.
  *
  * Publishing to a folder that already holds an artifact updates it in place and
- * keeps its id, so a link someone saved carries on working.
+ * keeps its id, so a link someone saved carries on working. Its categories are
+ * kept too: they are edited on the page, and a republish must not undo that.
  */
 
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { MANIFEST, kindOf, safeSegments } from './store.js';
+import { pathToFileURL } from 'node:url';
+import { cleanCategories, MANIFEST, kindOf, safeSegments } from './store.js';
 
 const REFERENCE =
   /["'(]((?:\.\.?\/)*[^"'()<>\n?#]{1,240}?\.(?:png|jpe?g|gif|webp|avif|svg|mp4|webm|mov|m4v|mp3|wav|ogg|m4a|css|js|json|html?|pdf|woff2?))(?:[?#][^"'()<>\n]*)?["')]/gi;
@@ -153,6 +155,55 @@ export function makeThumbnail(source, target, run = spawnSync) {
   return result.status === 0;
 }
 
+const SHOT = Object.freeze({ width: 1280, short: 800, tall: 1600 });
+
+/**
+ * A large picture of each page, for its view on the dashboard. Needs a browser
+ * (Playwright, and a Chromium, Edge or Chrome it can drive); without one the
+ * pages are simply published without previews.
+ *
+ * @param {Array<{ source: string, target: string }>} pages
+ * @returns {Promise<Set<string>>} the targets that were written
+ */
+export async function shootPages(pages) {
+  const made = new Set();
+  let chromium;
+  try {
+    ({ chromium } = await import('@playwright/test'));
+  } catch {
+    return made;
+  }
+  let browser = null;
+  for (const channel of [undefined, 'msedge', 'chrome']) {
+    browser = await chromium.launch({ channel }).catch(() => null);
+    if (browser) break;
+  }
+  if (!browser) return made;
+  try {
+    for (const { source, target } of pages) {
+      const page = await browser.newPage({
+        viewport: { width: SHOT.width, height: SHOT.short },
+      });
+      try {
+        await page.goto(pathToFileURL(source).href, { waitUntil: 'load', timeout: 90_000 });
+        const full = await page.evaluate('document.documentElement.scrollHeight');
+        const height = Math.min(SHOT.tall, Math.max(SHOT.short, full));
+        await page.setViewportSize({ width: SHOT.width, height });
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: target, type: 'jpeg', quality: 80 });
+        made.add(target);
+      } catch {
+        // A page that will not load has no preview; it is still published.
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  return made;
+}
+
 async function readExisting(folder) {
   try {
     return JSON.parse(await readFile(join(folder, MANIFEST), 'utf8'));
@@ -169,13 +220,13 @@ async function readExisting(folder) {
  * @param {string} opts.title
  * @param {Array<{ path: string, label?: string }>} opts.files
  * @param {string} [opts.description]
- * @param {string} [opts.section]
- * @param {string[]} [opts.tags]
+ * @param {string[]} [opts.categories] used when the artifact is new
  * @param {string} [opts.created] ISO date
  * @param {string} [opts.thumbnail] an image to use for the card
  * @param {string[]} [opts.sources] kept in `_source/`: never listed or served
  * @param {string} [opts.reach] a folder whose files a page may also pull in
  * @param {typeof spawnSync} [opts.run]
+ * @param {typeof shootPages} [opts.shoot]
  */
 export async function publishArtifact(opts) {
   const { root, folder, title, files, sources = [] } = opts;
@@ -223,24 +274,39 @@ export async function publishArtifact(opts) {
     return `${name}${extension}`;
   };
 
+  // A preview for every page, taken from the copy so it shows what is served.
+  const pages = listed.flatMap(({ path }, index) => {
+    if (kindOf(path) !== 'page') return [];
+    let name = `preview-${index + 1}.jpg`;
+    while (taken.has(name)) name = `card-${name}`;
+    const source = join(destination, ...place(path).split('/'));
+    return [{ index, name, source, target: join(destination, name) }];
+  });
+  const shot = pages.length ? await (opts.shoot ?? shootPages)(pages) : new Set();
+  const previews = new Map(pages.filter((p) => shot.has(p.target)).map((p) => [p.index, p.name]));
+
   let thumbnail = existing?.thumbnail ?? null;
   if (opts.thumbnail) {
     thumbnail = cardName(extname(opts.thumbnail).toLowerCase());
     await copy(resolve(opts.thumbnail), join(destination, thumbnail));
   } else {
     const name = cardName('.jpg');
-    if (makeThumbnail(listed[0].path, join(destination, name), opts.run)) thumbnail = name;
+    const source = previews.has(0) ? join(destination, previews.get(0)) : listed[0].path;
+    if (makeThumbnail(source, join(destination, name), opts.run)) thumbnail = name;
   }
 
   const manifest = {
     id: existing?.id ?? randomUUID(),
     title,
     description: opts.description ?? existing?.description ?? '',
-    ...(opts.section ? { section: opts.section } : {}),
-    tags: opts.tags ?? existing?.tags ?? [],
+    categories: existing?.categories ?? cleanCategories(opts.categories),
     created: opts.created ?? existing?.created ?? new Date().toISOString().slice(0, 10),
     ...(thumbnail ? { thumbnail } : {}),
-    files: listed.map(({ path, label }) => ({ path: place(path), ...(label ? { label } : {}) })),
+    files: listed.map(({ path, label }, index) => ({
+      path: place(path),
+      ...(label ? { label } : {}),
+      ...(previews.has(index) ? { preview: previews.get(index) } : {}),
+    })),
   };
   await writeFile(join(destination, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
 

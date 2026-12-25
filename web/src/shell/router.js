@@ -287,6 +287,17 @@ export function createRouter({
       documentRef,
       route: pageRoute,
       navigate: (to, options) => navigate(to, options),
+      /** The query of the address this view was opened with. */
+      search: target.location?.search ?? '',
+      /**
+       * Keep a page's filters in the address without drawing it again. Replace
+       * for typing; push for a choice, so Back undoes it.
+       */
+      setSearch: (search, { replace = false } = {}) => {
+        if (route !== pageRoute) return;
+        writeUrl(`${pageRoute.path}${search}`, replace);
+        scrolls.set(entryId, readScroll());
+      },
       /** 'load' (first paint), 'push' (a link) or 'pop' (Back and Forward). */
       navigation: navigationKind,
       restoreScroll: () => {

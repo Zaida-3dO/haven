@@ -1,0 +1,196 @@
+/**
+ * The artifacts on disk.
+ *
+ * An artifact is a folder that holds an `artifact.json`. Everything else under
+ * the root is just files: drafts, sources and scratch output can sit beside the
+ * artifacts without ever being listed or served. Adding one is adding a folder,
+ * so there is no central registry for two writers to fight over.
+ *
+ * The folder is only read. It is scanned on demand and the result kept for a
+ * few seconds, so a newly added artifact shows up without a restart.
+ *
+ * See docs/ARTIFACTS.md for the manifest format.
+ */
+
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { extname, join, resolve, sep } from 'node:path';
+
+export const MANIFEST = 'artifact.json';
+
+/** How long a scan is reused. Short: it only absorbs one page load's requests. */
+export const SCAN_TTL_MS = 10_000;
+
+const MAX_DEPTH = 6;
+const MAX_MANIFEST_BYTES = 256 * 1024;
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const KINDS = Object.freeze({
+  image: ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg'],
+  video: ['.mp4', '.webm', '.mov', '.m4v'],
+  audio: ['.mp3', '.wav', '.ogg', '.m4a'],
+  page: ['.html', '.htm'],
+  pdf: ['.pdf'],
+});
+
+export function kindOf(path) {
+  const ext = extname(path).toLowerCase();
+  return Object.keys(KINDS).find((kind) => KINDS[kind].includes(ext)) ?? 'file';
+}
+
+/**
+ * A relative path from a URL or a manifest, as segments — or null.
+ *
+ * Refused: anything that could step outside its folder, and any segment that
+ * starts with `.` or `_`. The underscore is how an artifact keeps material for
+ * later editing (`_source/`) without publishing it.
+ */
+export function safeSegments(relative) {
+  if (typeof relative !== 'string' || relative === '') return null;
+  if (relative.includes('\\') || relative.includes('\0') || relative.includes(':')) return null;
+  const segments = relative.split('/');
+  const bad = (s) => s === '' || s.startsWith('.') || s.startsWith('_');
+  return segments.some(bad) ? null : segments;
+}
+
+/**
+ * The real path of a file inside an artifact folder, or null. Symlinks are
+ * followed and must still land inside the folder.
+ */
+export async function resolveInside(folder, relative) {
+  const segments = safeSegments(relative);
+  if (!segments) return null;
+  try {
+    const base = await realpath(folder);
+    const file = await realpath(join(base, ...segments));
+    if (!file.startsWith(base + sep)) return null;
+    return (await stat(file)).isFile() ? { base, file } : null;
+  } catch {
+    return null;
+  }
+}
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+async function fileSize(folder, relative) {
+  const found = await resolveInside(folder, relative);
+  return found ? (await stat(found.file)).size : null;
+}
+
+/** One manifest, validated. Returns `{ artifact }` or `{ problem }`. */
+async function readArtifact(folder, relativeFolder) {
+  const path = join(folder, MANIFEST);
+  let manifest;
+  try {
+    if ((await stat(path)).size > MAX_MANIFEST_BYTES) return { problem: 'manifest is too large' };
+    manifest = JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''));
+  } catch {
+    return { problem: 'manifest is not readable JSON' };
+  }
+
+  if (!ID.test(text(manifest?.id))) return { problem: 'id must be a UUID' };
+  const title = text(manifest.title);
+  if (!title) return { problem: 'title is missing' };
+
+  const files = [];
+  for (const entry of Array.isArray(manifest.files) ? manifest.files : []) {
+    const relative = text(typeof entry === 'string' ? entry : entry?.path);
+    const size = await fileSize(folder, relative);
+    if (size === null) continue;
+    const label = text(entry?.label) || relative.slice(relative.lastIndexOf('/') + 1);
+    files.push({ path: relative, label, kind: kindOf(relative), size });
+  }
+  if (files.length === 0) return { problem: 'none of the listed files exist' };
+
+  let thumbnail = text(manifest.thumbnail);
+  if (!thumbnail || (await fileSize(folder, thumbnail)) === null) thumbnail = null;
+
+  let created = Date.parse(text(manifest.created));
+  if (Number.isNaN(created)) created = (await stat(path)).mtimeMs;
+
+  return {
+    artifact: {
+      id: manifest.id.toLowerCase(),
+      title,
+      description: text(manifest.description),
+      section: text(manifest.section) || relativeFolder.split('/')[0] || 'Other',
+      tags: (Array.isArray(manifest.tags) ? manifest.tags : []).map(text).filter(Boolean),
+      created: new Date(created).toISOString(),
+      folder: relativeFolder,
+      kind: files[0].kind,
+      size: files.reduce((total, file) => total + file.size, 0),
+      thumbnail,
+      files,
+      dir: folder,
+    },
+  };
+}
+
+async function scan(root, logger) {
+  const byId = new Map();
+
+  async function walk(folder, segments) {
+    let entries;
+    try {
+      entries = await readdir(folder, { withFileTypes: true });
+    } catch (error) {
+      logger?.warn?.({ err: error, folder }, 'could not read an artifacts folder');
+      return;
+    }
+
+    if (entries.some((e) => e.name === MANIFEST && !e.isDirectory())) {
+      const relative = segments.join('/');
+      const { artifact, problem } = await readArtifact(folder, relative);
+      if (problem) logger?.warn?.({ folder: relative, problem }, 'artifact skipped');
+      else if (byId.has(artifact.id)) {
+        logger?.warn?.({ folder: relative }, 'artifact skipped: its id is already used');
+      } else byId.set(artifact.id, artifact);
+      // What is below an artifact belongs to it.
+      return;
+    }
+
+    if (segments.length >= MAX_DEPTH) return;
+    const folders = entries
+      .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !e.name.startsWith('_'))
+      .map((e) => e.name)
+      .sort();
+    for (const name of folders) await walk(join(folder, name), [...segments, name]);
+  }
+
+  await walk(root, []);
+  return byId;
+}
+
+/**
+ * @param {object} opts
+ * @param {string} [opts.dir] the artifacts root
+ * @param {() => number} [opts.now]
+ * @param {number} [opts.ttlMs]
+ * @param {object} [opts.logger]
+ */
+export function createArtifactStore({ dir, now = Date.now, ttlMs = SCAN_TTL_MS, logger } = {}) {
+  let pending = null;
+  let scannedAt = -Infinity;
+
+  /** Every artifact by id, or null when there is no artifacts folder. */
+  async function all() {
+    if (!dir) return null;
+    const root = resolve(dir);
+    try {
+      if (!(await stat(root)).isDirectory()) return null;
+    } catch {
+      return null;
+    }
+    if (!pending || now() - scannedAt >= ttlMs) {
+      scannedAt = now();
+      pending = scan(root, logger);
+    }
+    return pending;
+  }
+
+  return {
+    all,
+    async get(id) {
+      return (await all())?.get(String(id).toLowerCase()) ?? null;
+    },
+  };
+}

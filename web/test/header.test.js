@@ -164,9 +164,10 @@ describe('the guide link', () => {
     assert.equal(link.attributes.href, '/guide');
 
     const order = header.el.children.map((child) => child.className);
-    assert.deepEqual(order.slice(0, 4), [
+    assert.deepEqual(order.slice(0, 5), [
       'haven-header__brand',
       'haven-header__search',
+      'haven-header__artifacts',
       'haven-header__guide',
       'haven-header__status',
     ]);

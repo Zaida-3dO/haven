@@ -137,6 +137,10 @@ stay testable. See [docs/WIDGET-CONTRACT.md](docs/WIDGET-CONTRACT.md).
 | **Iframe** | Any embedded page. |
 | **Custom pages** | Author a page once; place it as a widget, give it its own subpage, or both. |
 
+There is also an **[artifacts page](docs/ARTIFACTS.md)** at `/artifacts`: a
+searchable shelf for infographics, videos and reports kept in a folder on your
+server.
+
 **Status dots are probed from your browser, not the server** — so a green dot
 means "reachable *from where you are*", which is the only reading that's useful
 on a split LAN/VPN network. Most dashboards probe server-side and get this

@@ -8,6 +8,8 @@ config/*.json
 # The real Haven guide (private content, copied here at deploy time). The
 # fictional guide.example/ beside it is what belongs in the repo.
 config/guide/
+# Real artifacts are private content.
+config/artifacts/
 data/
 *.db
 *.db-journal

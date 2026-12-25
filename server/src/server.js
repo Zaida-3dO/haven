@@ -7,6 +7,7 @@ import { seedApps } from './db/apps-store.js';
 import { SIDEBAR_DEFAULTS, seedInstances } from './db/instances-store.js';
 import { createContainerVersionsReader } from './container-versions.js';
 import { registerAppRoutes } from './routes/apps.js';
+import { registerArtifactRoutes } from './routes/artifacts.js';
 import { registerGuideRoutes } from './routes/guide.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerInstanceRoutes } from './routes/instances.js';
@@ -33,6 +34,7 @@ import { registerWidgetRoutes } from './routes/widgets.js';
  *     stubbed connectors here so no test needs a key or the network.
  *   - `notices`: the same for the notice routes — a stubbed Home Assistant
  *     connector, so no test needs a token or a Home Assistant.
+ *   - `artifacts`: overrides for the artifact routes (`dir`, `now`).
  *   - `guide`: overrides for the guide routes. `dir` is the content folder
  *     (default `config.guideDir`); `transport` replaces `fetch` for the live
  *     checks and `haConnector` (anything with `fetchStates()`) replaces the
@@ -54,6 +56,7 @@ export async function buildServer(opts = {}) {
     widgets,
     notices,
     guide,
+    artifacts,
     ...fastifyOpts
   } = opts;
 
@@ -64,6 +67,16 @@ export async function buildServer(opts = {}) {
 
   const db = providedDb ?? openDatabase({ path: dbPath ?? config.dbPath, logger: app.log });
   app.decorate('db', db);
+
+  // A sandboxed page (an artifact) has the origin "null". It is served from
+  // this host, so without this it could still send writes to the API blind.
+  app.addHook('onRequest', async (request, reply) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
+    const { origin, 'sec-fetch-site': site } = request.headers;
+    if (origin === 'null' && site !== 'same-origin') {
+      return reply.code(403).send({ error: 'FORBIDDEN' });
+    }
+  });
 
   if (!providedDb) {
     app.addHook('onClose', async () => db.close());
@@ -131,6 +144,8 @@ export async function buildServer(opts = {}) {
   // The guide: content from a folder on the server, live checks run here so
   // internal addresses never reach the browser (DESIGN §6.10).
   await registerGuideRoutes(app, { db, ...guide });
+  // Artifacts: a folder of finished things to look at, scanned on demand.
+  await registerArtifactRoutes(app, artifacts);
 
   // Serve the built shell. Registered LAST so it can never shadow an /api
   // route, and in its own scope so the static root does not leak.

@@ -5,6 +5,7 @@
 @import './guide-plain.css';
 /* The Haven guide's designed views, layered over the engine's. */
 @import './guide.css';
+@import './artifacts.css';
 
 /* The theme, as tokens.
  *

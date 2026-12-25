@@ -13,6 +13,9 @@ services:
       - haven-data:/data
       # Real config, kept out of the repo. See config/*.example.json.
       - ./config:/app/config:ro
+      # Optional: the /artifacts page. Point this at a folder of artifacts
+      # (docs/ARTIFACTS.md) and set HAVEN_ARTIFACTS_DIR=/app/artifacts.
+      # - /path/to/artifacts:/app/artifacts:ro
     env_file:
       - .env
     environment:

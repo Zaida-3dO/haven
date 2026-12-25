@@ -129,6 +129,13 @@ export const config = {
    * See docs/GUIDE-CONTENT.md.
    */
   guideDir: process.env.HAVEN_GUIDE_DIR ?? './config/guide',
+
+  /**
+   * The artifacts page's content: a folder of finished things (images, videos,
+   * HTML pages), one folder each with an `artifact.json`. Only read. Absent is
+   * normal; the page then says it is not set up. See docs/ARTIFACTS.md.
+   */
+  artifactsDir: process.env.HAVEN_ARTIFACTS_DIR ?? './config/artifacts',
 };
 
 /**

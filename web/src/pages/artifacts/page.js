@@ -299,6 +299,8 @@ function categoryEditor(item, data, doc) {
           if (kept.join('\n') !== next.join('\n')) draw();
         },
         () => {
+          // A newer choice is showing, and its save carries this one with it.
+          if (item.categories !== next) return;
           item.categories = kept;
           failed = true;
           draw();

@@ -233,11 +233,25 @@ describe('the page', () => {
     assert.deepEqual(tags(), ['Launch', 'Research']);
     assert.deepEqual(sent.at(-1), ['/api/artifacts/c/categories', 'PUT', ['Launch', 'Research']]);
 
-    ok = false;
+    // A failure overtaken by a later choice leaves that choice alone.
+    const answer = globalThis.fetch;
+    const answers = [false, true];
+    globalThis.fetch = (url, options) => {
+      ok = answers.shift();
+      return answer(url, options);
+    };
+    click('+ Charts');
     click('Remove Launch');
-    assert.deepEqual(tags(), ['Research']);
     await settle();
-    assert.deepEqual(tags(), ['Launch', 'Research']);
+    assert.deepEqual(tags(), ['Research', 'Charts']);
+    assert.doesNotMatch(byClass('art-categories')[0].textContent, /did not save/);
+
+    globalThis.fetch = answer;
+    ok = false;
+    click('Remove Research');
+    assert.deepEqual(tags(), ['Charts']);
+    await settle();
+    assert.deepEqual(tags(), ['Research', 'Charts']);
     assert.match(byClass('art-categories')[0].textContent, /did not save/);
   });
 

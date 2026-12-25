@@ -170,6 +170,28 @@ describe('categories', () => {
     assert.deepEqual((await put(CARD, { categories: [] })).json().categories, []);
   });
 
+  test('reads the older spelling, and drops it once a choice is saved', async () => {
+    const path = join(root, 'Old/one/artifact.json');
+    const id = CARD.replace(/1/g, '5');
+    write('Old/one/f.png', 'png');
+    write('Old/one/artifact.json', {
+      id,
+      title: 'Older',
+      section: 'Research',
+      tags: ['promo'],
+      files: ['f.png'],
+    });
+    const fresh = await buildServer({ logger: false, db, artifacts: { dir: root } });
+    const url = `/api/artifacts/${id}`;
+
+    assert.deepEqual((await fresh.inject(url)).json().categories, ['Research', 'promo']);
+    await fresh.inject({ method: 'PUT', url: `${url}/categories`, payload: { categories: [] } });
+    const saved = JSON.parse(readFileSync(path, 'utf8'));
+    assert.deepEqual([saved.categories, saved.section, saved.tags], [[], undefined, undefined]);
+    await fresh.close();
+    rmSync(join(root, 'Old'), { recursive: true });
+  });
+
   test('refuses what is not a short list of names, or not an artifact', async () => {
     const before = manifest();
     const bad = [
@@ -351,6 +373,10 @@ describe('publishing', () => {
     );
     // Pictured from the copy, so the preview shows what is served.
     assert.equal(pictured.at(-1), join(first.folder, 'out', 'compare.html'));
+    // Published again from a machine with no browser, the picture stays.
+    await publishArtifact({ ...options, shoot: async () => new Set() });
+    const again = await createArtifactStore({ dir: options.root }).get(first.id);
+    assert.equal(again.files[0].preview, 'preview-1.jpg');
     const at = (path) => existsSync(join(first.folder, path));
     assert.deepEqual(
       ['results/a b.png', 'results/c.mp4', '_source/make.py', 'results/unused.png'].map(at),

@@ -18,7 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cleanCategories, MANIFEST, kindOf, safeSegments } from './store.js';
+import { categoriesOf, cleanCategories, MANIFEST, kindOf, safeSegments } from './store.js';
 
 const REFERENCE =
   /["'(]((?:\.\.?\/)*[^"'()<>\n?#]{1,240}?\.(?:png|jpe?g|gif|webp|avif|svg|mp4|webm|mov|m4v|mp3|wav|ogg|m4a|css|js|json|html?|pdf|woff2?))(?:[?#][^"'()<>\n]*)?["')]/gi;
@@ -284,6 +284,14 @@ export async function publishArtifact(opts) {
   });
   const shot = pages.length ? await (opts.shoot ?? shootPages)(pages) : new Set();
   const previews = new Map(pages.filter((p) => shot.has(p.target)).map((p) => [p.index, p.name]));
+  // With no new picture (no browser here, say) a page keeps the one it had.
+  const claimed = new Set(previews.values());
+  const older = new Map((existing?.files ?? []).map((file) => [file?.path, file?.preview]));
+  const previewOf = (index, path) => {
+    if (previews.has(index)) return previews.get(index);
+    const name = older.get(path);
+    return name && !claimed.has(name) ? name : null;
+  };
 
   let thumbnail = existing?.thumbnail ?? null;
   if (opts.thumbnail) {
@@ -299,14 +307,13 @@ export async function publishArtifact(opts) {
     id: existing?.id ?? randomUUID(),
     title,
     description: opts.description ?? existing?.description ?? '',
-    categories: existing?.categories ?? cleanCategories(opts.categories),
+    categories: categoriesOf(existing) ?? cleanCategories(opts.categories),
     created: opts.created ?? existing?.created ?? new Date().toISOString().slice(0, 10),
     ...(thumbnail ? { thumbnail } : {}),
-    files: listed.map(({ path, label }, index) => ({
-      path: place(path),
-      ...(label ? { label } : {}),
-      ...(previews.has(index) ? { preview: previews.get(index) } : {}),
-    })),
+    files: listed.map(({ path, label }, index) => {
+      const preview = previewOf(index, place(path));
+      return { path: place(path), ...(label ? { label } : {}), ...(preview ? { preview } : {}) };
+    }),
   };
   await writeFile(join(destination, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
 

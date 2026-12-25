@@ -96,6 +96,17 @@ export function cleanCategories(list) {
   return [...seen.values()].slice(0, MAX_CATEGORIES);
 }
 
+/**
+ * The categories a manifest asks for, or null when it says nothing. `section`
+ * and `tags` are how older manifests said it.
+ */
+export function categoriesOf(manifest) {
+  const { categories, section, tags } = manifest ?? {};
+  if (Array.isArray(categories)) return cleanCategories(categories);
+  const older = [section, ...(Array.isArray(tags) ? tags : [])].filter(Boolean);
+  return older.length ? cleanCategories(older) : null;
+}
+
 const readManifest = async (path) =>
   JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''));
 
@@ -142,7 +153,7 @@ async function readArtifact(folder, relativeFolder) {
       id: manifest.id.toLowerCase(),
       title,
       description: text(manifest.description),
-      categories: cleanCategories(manifest.categories),
+      categories: categoriesOf(manifest) ?? [],
       created: new Date(created).toISOString(),
       folder: relativeFolder,
       kind: files[0].kind,
@@ -201,7 +212,11 @@ async function rewriteManifest(folder, change) {
   const draft = join(folder, `.${MANIFEST}.${randomUUID()}`);
   try {
     await writeFile(draft, `${JSON.stringify(next, null, 2)}\n`);
-    await chown(draft, before.uid, before.gid).catch(() => {});
+    // Only root may give a file away. Failing that, at least keep its group, so
+    // whoever wrote it can still read and change it.
+    await chown(draft, before.uid, before.gid)
+      .catch(() => chown(draft, -1, before.gid))
+      .catch(() => {});
     await chmod(draft, before.mode & 0o777);
     await rename(draft, path);
   } finally {
@@ -248,7 +263,11 @@ export function createArtifactStore({ dir, now = Date.now, ttlMs = SCAN_TTL_MS, 
       for (const name of other.categories) known.set(name.toLowerCase(), name);
     }
     const next = cleanCategories(categories).map((name) => known.get(name.toLowerCase()) ?? name);
-    await rewriteManifest(artifact.dir, (manifest) => ({ ...manifest, categories: next }));
+    // The older spellings go, or they would outlive an emptied list.
+    await rewriteManifest(artifact.dir, ({ section: _section, tags: _tags, ...manifest }) => ({
+      ...manifest,
+      categories: next,
+    }));
     pending = null;
     return get(id);
   }

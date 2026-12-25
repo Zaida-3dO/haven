@@ -4,8 +4,9 @@
  * Haven had no header at all: the page opened with a bare "Edit dashboard"
  * button on a blank background, which was the single biggest visual
  * difference between it and the dashboard it replaces. The bar carries a
- * wordmark, a search affordance, a link to the Haven guide and a clock, left to
- * right.
+ * wordmark, a search affordance and a clock, left to right. Haven's own pages
+ * (the guide, the artefacts) are reached from cards on the dashboard, not from
+ * here.
  *
  * ## Why the search is a button, not an input
  *
@@ -53,7 +54,6 @@ function formatDate(date, locale, timeZone) {
  * @param {object} [deps]
  * @param {string} [deps.title]      the product name shown beside the mark
  * @param {() => void} [deps.onSearch] opens the global search palette
- * @param {string} [deps.guideHref] where the "Guide" link goes
  * @param {HTMLElement} [deps.profile] the profile control, appended at the end
  *   of the status cluster. Built by the caller rather than here so the header
  *   does not have to know what is in its menu — `boot.js` owns edit mode, so
@@ -73,7 +73,6 @@ export function createHeader({
   title = 'Haven',
   onSearch = null,
   profile = null,
-  guideHref = '/guide',
   document: doc = globalThis.document,
   now = () => new Date(),
   locale = undefined,
@@ -172,43 +171,7 @@ export function createHeader({
   // thing that stops it there, which is why it exists.
   timer?.unref?.();
 
-  // The guide is a place you go TO, so it is a real link (middle-click, copy
-  // link) and the router's document-level click handler opens it in place.
-  // A book and the word; below 480px the stylesheet hides the word and keeps
-  // the book, which is why the name also lives in `aria-label`.
-  const guide = doc.createElement('a');
-  guide.className = 'haven-header__guide';
-  guide.setAttribute('href', guideHref);
-  guide.setAttribute('aria-label', 'Haven guide');
-
-  const guideIcon = doc.createElement('span');
-  guideIcon.className = 'haven-header__guide-icon';
-  guideIcon.setAttribute('aria-hidden', 'true');
-  const book = bookIcon(doc);
-  if (book) guideIcon.append(book);
-
-  const guideText = doc.createElement('span');
-  guideText.className = 'haven-header__guide-text';
-  guideText.textContent = 'Guide';
-
-  guide.append(guideIcon, guideText);
-
-  // The artifacts page: finished things to look at. Same treatment as the guide.
-  const artifacts = doc.createElement('a');
-  artifacts.className = 'haven-header__artifacts';
-  artifacts.setAttribute('href', '/artifacts');
-  artifacts.setAttribute('aria-label', 'Artifacts');
-  const artifactsIcon = doc.createElement('span');
-  artifactsIcon.className = 'haven-header__artifacts-icon';
-  artifactsIcon.setAttribute('aria-hidden', 'true');
-  const stack = strokeIcon(doc, STACK_PATH);
-  if (stack) artifactsIcon.append(stack);
-  const artifactsText = doc.createElement('span');
-  artifactsText.className = 'haven-header__artifacts-text';
-  artifactsText.textContent = 'Artifacts';
-  artifacts.append(artifactsIcon, artifactsText);
-
-  el.append(brand, search, artifacts, guide, status);
+  el.append(brand, search, status);
 
   return {
     el,
@@ -220,28 +183,3 @@ export function createHeader({
 }
 
 export default { createHeader };
-
-/** The guide's book icon (the same drawing the guide uses), built as SVG nodes. */
-const BOOK_PATH = 'M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 1h12v-3M9 7.5h6';
-
-const STACK_PATH = 'M12 4 4 8l8 4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4';
-
-function bookIcon(doc) {
-  return strokeIcon(doc, BOOK_PATH);
-}
-
-function strokeIcon(doc, d) {
-  // The icon only repeats the word, so a document that cannot draw SVG (a
-  // test double) just goes without it.
-  if (typeof doc.createElementNS !== 'function') return null;
-  const ns = 'http://www.w3.org/2000/svg';
-  const icon = doc.createElementNS(ns, 'svg');
-  icon.setAttribute('class', 'guide-icon');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.setAttribute('aria-hidden', 'true');
-  icon.setAttribute('focusable', 'false');
-  const path = doc.createElementNS(ns, 'path');
-  path.setAttribute('d', d);
-  icon.append(path);
-  return icon;
-}

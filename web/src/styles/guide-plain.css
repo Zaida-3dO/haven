@@ -1,46 +1,10 @@
 /* The Haven guide: the engine's own styling.
  *
  * Just enough that the plain views are readable and the shell behaves: the
- * header's Guide link, the full-width layout the guide asks for, and a calm
- * default for the unstyled views. The designed views bring their own
- * stylesheet (guide.css) and layer over this one.
+ * full-width layout the guide asks for, and a calm default for the unstyled
+ * views. The designed views bring their own stylesheet (guide.css) and layer
+ * over this one.
  */
-
-/* ── The header's Guide link ──────────────────────────────────────────── */
-
-.haven-header__guide {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--haven-space-2);
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 var(--haven-space-3);
-  border-radius: var(--haven-radius-pill);
-  color: var(--haven-fg-secondary);
-  text-decoration: none;
-}
-
-.haven-header__guide:hover {
-  color: var(--haven-accent);
-}
-
-.haven-header__guide:focus-visible {
-  outline: 2px solid var(--haven-focus);
-  outline-offset: 2px;
-}
-
-.haven-header__guide-icon {
-  display: inline-flex;
-  font-weight: 700;
-}
-
-/* Below 360px there is no room for the word; the glyph stays, and the name is
-   in aria-label. */
-@media (max-width: 359px) {
-  .haven-header__guide-text {
-    display: none;
-  }
-}
 
 /* ── A page that asks for the whole width ─────────────────────────────── */
 

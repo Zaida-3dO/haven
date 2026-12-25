@@ -100,20 +100,6 @@ test.describe('the Haven guide', () => {
     expect(new URL(page.url()).pathname).toBe('/');
   });
 
-  test('the header link opens the guide in place', async ({ page }) => {
-    await page.goto('/');
-    await waitForDashboard(page);
-    await page.evaluate(() => {
-      window.__stayedPut = true;
-    });
-
-    await page.getByRole('link', { name: 'Haven guide' }).click();
-
-    await expect(page).toHaveURL(/\/guide$/);
-    await expect(page.getByRole('heading', { level: 1, name: LANDING_TITLE })).toBeVisible();
-    expect(await page.evaluate(() => window.__stayedPut)).toBe(true);
-  });
-
   test('Ctrl-K finds a guide item and opens it in the same tab', async ({ page, context }) => {
     await page.goto('/');
     await waitForDashboard(page);

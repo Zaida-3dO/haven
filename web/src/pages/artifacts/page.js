@@ -36,7 +36,7 @@ export function resetState() {
 
 export async function loadArtifacts(fetchFn = (...args) => globalThis.fetch(...args)) {
   const response = await fetchFn(ARTIFACTS_ENDPOINT, { headers: { accept: 'application/json' } });
-  if (!response.ok) throw new Error(`Artifacts could not be loaded (${response.status}).`);
+  if (!response.ok) throw new Error(`Artefacts could not be loaded (${response.status}).`);
   return response.json();
 }
 
@@ -135,7 +135,7 @@ function listView(data, doc) {
       attrs: {
         type: 'search',
         placeholder: 'Search by name, tag or folder',
-        'aria-label': 'Search artifacts',
+        'aria-label': 'Search artefacts',
       },
     },
     doc
@@ -250,7 +250,7 @@ function detailView(item, doc) {
   show(0);
 
   return [
-    el('a', { class: 'page__back', text: 'All artifacts', attrs: { href: '/artifacts' } }, doc),
+    el('a', { class: 'page__back', text: 'All artefacts', attrs: { href: '/artifacts' } }, doc),
     el('h2', { class: 'art-title', text: item.title }, doc),
     item.description ? el('p', { class: 'art-description', text: item.description }, doc) : null,
     note(
@@ -269,28 +269,28 @@ function draw(body, ctx) {
   const data = state.data;
 
   if (!data) {
-    body.replaceChildren(note('Loading artifacts…', doc));
+    body.replaceChildren(note('Loading artefacts…', doc));
     return;
   }
   if (data.configured === false) {
-    body.replaceChildren(note(`No artifacts folder yet. ${data.hint ?? ''}`.trim(), doc));
+    body.replaceChildren(note(`No artefacts folder yet. ${data.hint ?? ''}`.trim(), doc));
     return;
   }
 
   const [id] = state.rest;
   if (!id) {
     body.replaceChildren(
-      ...(data.items.length ? listView(data, doc) : [note('No artifacts yet.', doc)])
+      ...(data.items.length ? listView(data, doc) : [note('No artefacts yet.', doc)])
     );
-    ctx.setTitle?.('Artifacts');
+    ctx.setTitle?.('Artefacts');
     return;
   }
 
   const item = data.items.find((i) => i.id === id.toLowerCase());
   if (!item) {
     body.replaceChildren(
-      note('There is no artifact at this address.', doc),
-      el('a', { class: 'page__back', text: 'All artifacts', attrs: { href: '/artifacts' } }, doc)
+      note('There is no artefact at this address.', doc),
+      el('a', { class: 'page__back', text: 'All artefacts', attrs: { href: '/artifacts' } }, doc)
     );
     return;
   }
@@ -300,10 +300,10 @@ function draw(body, ctx) {
 
 export const artifactsPage = Object.freeze({
   id: ARTIFACTS_PAGE_ID,
-  title: 'Artifacts',
+  title: 'Artefacts',
   summary: 'Infographics, videos, reports and other finished things.',
   path: 'artifacts',
-  keywords: ['artefacts', 'infographic', 'video', 'report'],
+  keywords: ['artifacts', 'infographic', 'video', 'report'],
   load: () => loadArtifacts(),
   render(body, ctx) {
     if (ctx.error) {

@@ -491,14 +491,18 @@ function ensureDetail(id, body, ctx) {
     (detail) => {
       if (state.detailId !== id) return;
       state.detail = detail;
-      draw(body, ctx);
+      // A redraw only when the detail carries something the list copy lacks;
+      // otherwise it would wipe a half-used category editor for nothing.
+      if (detail.alternatives?.length || detail.parent) draw(body, ctx);
     },
     () => {
-      // The fetch failed: the list's copy, if there is one, or the way it does
-      // not exist, both beat sitting on "Loading" for ever.
+      // The fetch failed. The list's copy, if there is one, is already on
+      // screen and beats sitting on "Loading" for ever, so a redraw would
+      // only wipe the category editor: it happens when there is no copy.
       if (state.detailId !== id) return;
       state.detailFailed = true;
-      draw(body, ctx);
+      const listed = ctx.data?.items?.some((entry) => entry.id === id);
+      if (!listed) draw(body, ctx);
     }
   );
 }

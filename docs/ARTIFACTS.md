@@ -57,6 +57,14 @@ folder, with `/`. The first file decides the artifact's type:
 A file may name a `preview`, a picture of it in the artifact's folder. Web
 pages use it for that large picture.
 
+A manifest may also carry `altOf`: the id of another artifact, which makes this
+one an **alternative version** of it. An alternative is a whole artifact with
+its own page, but it never appears on the all-artefacts page — it is listed at
+the bottom of the page of the one it belongs to, which links to it like any
+other entry. That suits, say, a screenshot of an infographic as the main
+artifact with the HTML it was captured from stored beside it as an alternative.
+`--alt-of <id>` sets it when publishing, and a republish keeps it.
+
 ## The page
 
 The list is grouped by category (an artifact with several appears under each) or

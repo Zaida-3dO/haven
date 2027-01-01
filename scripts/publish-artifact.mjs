@@ -21,6 +21,7 @@ const { values, positionals } = parseArgs({
     created: { type: 'string' },
     thumb: { type: 'string' },
     reach: { type: 'string' },
+    'alt-of': { type: 'string' },
     source: { type: 'string', multiple: true },
   },
 });
@@ -43,6 +44,7 @@ try {
     thumbnail: values.thumb,
     sources: values.source,
     reach: values.reach,
+    altOf: values['alt-of'],
     files: positionals.map(fileArgument),
   });
   console.log(`/artifacts/${result.id}  (${result.copied} files in ${result.folder})`);

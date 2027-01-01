@@ -29,14 +29,28 @@ export const ARTIFACTS_PAGE_ID = 'artifacts';
 export const ARTIFACTS_ENDPOINT = '/api/artifacts';
 
 /** The list as last fetched, and the address it is being shown at. */
-const state = { data: null, rest: [], search: '' };
+const state = {
+  data: null,
+  rest: [],
+  search: '',
+  detail: null,
+  detailId: null,
+  detailFailed: false,
+};
 
 /** Category saves go one after another, so the last choice is the one kept. */
 let saving = Promise.resolve();
 
 /** Exported for tests, which share the module between cases. */
 export function resetState() {
-  Object.assign(state, { data: null, rest: [], search: '' });
+  Object.assign(state, {
+    data: null,
+    rest: [],
+    search: '',
+    detail: null,
+    detailId: null,
+    detailFailed: false,
+  });
   saving = Promise.resolve();
 }
 
@@ -45,6 +59,15 @@ const fetchGlobal = (...args) => globalThis.fetch(...args);
 export async function loadArtifacts(fetchFn = fetchGlobal) {
   const response = await fetchFn(ARTIFACTS_ENDPOINT, { headers: { accept: 'application/json' } });
   if (!response.ok) throw new Error(`Artefacts could not be loaded (${response.status}).`);
+  return response.json();
+}
+
+/** One artefact with its alternative versions; the list leaves those out. */
+export async function loadArtifact(id, fetchFn = fetchGlobal) {
+  const response = await fetchFn(`${ARTIFACTS_ENDPOINT}/${id}`, {
+    headers: { accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error(`Artefact could not be loaded (${response.status}).`);
   return response.json();
 }
 
@@ -458,6 +481,47 @@ function viewer(item, index, doc) {
   }
 }
 
+/** The fetch a detail view needs once per address: the list leaves alternatives out. */
+function ensureDetail(id, body, ctx) {
+  if (!id || state.detailId === id) return;
+  state.detailId = id;
+  state.detail = null;
+  state.detailFailed = false;
+  loadArtifact(id).then(
+    (detail) => {
+      if (state.detailId !== id) return;
+      state.detail = detail;
+      // A redraw only when the detail carries something the list copy lacks;
+      // otherwise it would wipe a half-used category editor for nothing.
+      if (detail.alternatives?.length || detail.parent) draw(body, ctx);
+    },
+    () => {
+      // The fetch failed. The list's copy, if there is one, is already on
+      // screen and beats sitting on "Loading" for ever, so a redraw would
+      // only wipe the category editor: it happens when there is no copy.
+      if (state.detailId !== id) return;
+      state.detailFailed = true;
+      const listed = ctx.data?.items?.some((entry) => entry.id === id);
+      if (!listed) draw(body, ctx);
+    }
+  );
+}
+
+/** The line under the title of an alternative version, back to its parent. */
+function parentNote(parent, doc) {
+  return el(
+    'p',
+    {
+      class: 'art-note',
+      children: [
+        el('span', { text: 'An alternative version of ' }, doc),
+        el('a', { attrs: { href: `/artifacts/${parent.id}` }, text: parent.title }, doc),
+      ],
+    },
+    doc
+  );
+}
+
 function detailView(item, data, doc) {
   const stage = el('div', { class: 'art-stage' }, doc);
   const tabs = [];
@@ -489,9 +553,26 @@ function detailView(item, data, doc) {
     el('h1', { class: 'art-title', text: item.title, attrs: { 'data-route-focus': '' } }, doc),
     item.description ? el('p', { class: 'art-description', text: item.description }, doc) : null,
     note([metaLine(item), item.folder].filter(Boolean).join(' · '), doc),
+    item.parent ? parentNote(item.parent, doc) : null,
     categoryEditor(item, data, doc),
     tabs.length ? el('div', { class: 'art-tabs', children: tabs }, doc) : null,
     stage,
+    item.alternatives?.length
+      ? section(
+          'Alternative versions',
+          [
+            el(
+              'div',
+              {
+                class: 'art-grid',
+                children: item.alternatives.map((alt) => card(alt, '', doc)),
+              },
+              doc
+            ),
+          ],
+          doc
+        )
+      : null,
   ].filter(Boolean);
 }
 
@@ -525,12 +606,17 @@ function draw(body, ctx) {
     return;
   }
 
-  const item = data.items.find((entry) => entry.id === id.toLowerCase());
+  const idLower = id.toLowerCase();
+  ensureDetail(idLower, body, ctx);
+  const item =
+    (state.detailId === idLower ? state.detail : null) ??
+    data.items.find((entry) => entry.id === idLower);
   if (!item) {
+    const loading = state.detailId === idLower && !state.detail && !state.detailFailed;
     body.replaceChildren(
       ...listHeading(doc),
-      note('There is no artefact at this address.', doc),
-      backLink('All artefacts', `/artifacts${state.search}`, doc)
+      note(loading ? 'Loading artefact…' : 'There is no artefact at this address.', doc),
+      ...(loading ? [] : [backLink('All artefacts', `/artifacts${state.search}`, doc)])
     );
     return;
   }

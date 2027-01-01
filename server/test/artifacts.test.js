@@ -403,3 +403,71 @@ describe('publishing', () => {
     rmSync(work, { recursive: true, force: true });
   });
 });
+
+describe('alternative versions', () => {
+  const PARENT = '33333333-3333-4333-8333-333333333333';
+  const ALT = '44444444-4444-4444-8444-444444444444';
+
+  test('stay off the list, and show at the bottom of the one they belong to', async () => {
+    const altRoot = mkdtempSync(join(tmpdir(), 'haven-alts-'));
+    const write2 = (path, contents) => {
+      const full = join(altRoot, path);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, JSON.stringify(contents));
+    };
+    write2('Wrapped/main/artifact.json', { id: PARENT, title: 'Main', files: ['index.html'] });
+    write2('Wrapped/main/index.html', '<p>main</p>');
+    write2('Wrapped/alt/artifact.json', {
+      id: ALT,
+      title: 'Alt',
+      altOf: PARENT,
+      files: ['x.html'],
+    });
+    write2('Wrapped/alt/x.html', '<p>alt</p>');
+
+    const altDb = new Database(':memory:');
+    migrate(altDb);
+    const altApp = await buildServer({ logger: false, db: altDb, artifacts: { dir: altRoot } });
+    const get2 = (url) => altApp.inject({ method: 'GET', url });
+
+    const list = await get2('/api/artifacts');
+    assert.deepEqual(
+      list.json().items.map((item) => item.id),
+      [PARENT]
+    );
+
+    const parent = await get2(`/api/artifacts/${PARENT}`);
+    assert.deepEqual(
+      parent.json().alternatives.map((item) => item.id),
+      [ALT]
+    );
+
+    const child = await get2(`/api/artifacts/${ALT}`);
+    assert.equal(child.json().parent.id, PARENT);
+    assert.equal(child.json().parent.title, 'Main');
+    assert.deepEqual(child.json().alternatives, []);
+
+    await altApp.close();
+    altDb.close();
+    rmSync(altRoot, { recursive: true, force: true });
+  });
+
+  test('publish records altOf, and a republish keeps it', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'haven-alt-pub-'));
+    mkdirSync(join(work, 'in'), { recursive: true });
+    writeFileSync(join(work, 'in/page.html'), '<p>alt</p>');
+    const options = {
+      root: join(work, 'library'),
+      folder: 'Wrapped/alt',
+      title: 'Alt',
+      files: [{ path: join(work, 'in/page.html') }],
+      sources: [],
+      run: () => ({ status: 1 }),
+    };
+    const first = await publishArtifact({ ...options, altOf: ALT });
+    assert.equal(JSON.parse(readFileSync(join(first.folder, 'artifact.json'), 'utf8')).altOf, ALT);
+    await publishArtifact(options);
+    assert.equal(JSON.parse(readFileSync(join(first.folder, 'artifact.json'), 'utf8')).altOf, ALT);
+    rmSync(work, { recursive: true, force: true });
+  });
+});

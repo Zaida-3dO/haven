@@ -1,8 +1,11 @@
 /**
  * Artifact endpoints — `/api/artifacts*`.
  *
- *   GET /api/artifacts               every artifact, newest first
- *   GET /api/artifacts/:id           one of them
+ *   GET /api/artifacts               every artifact, newest first, minus the
+ *                                    alternative versions (they are reached
+ *                                    from the artefact they belong to)
+ *   GET /api/artifacts/:id           one of them, with its alternative versions
+ *                                    and, for one of those, the one it belongs to
  *   GET /api/artifacts/:id/files/*   a file from that artifact's folder
  *   PUT /api/artifacts/:id/categories  `{ categories: [...] }`, saved to its manifest
  *
@@ -114,7 +117,10 @@ export async function registerArtifactRoutes(app, opts = {}) {
     reply.header('cache-control', 'no-store');
     const all = await store.all();
     if (!all) return { configured: false, hint: NOT_CONFIGURED_HINT, items: [] };
+    // Alternative versions are not their own entry in the library: they are
+    // reached from the artefact they belong to, and listed at its bottom.
     const items = [...all.values()]
+      .filter((artifact) => !artifact.altOf)
       .sort((a, b) => b.created.localeCompare(a.created) || a.title.localeCompare(b.title))
       .map(present);
     return { configured: true, items };
@@ -124,7 +130,17 @@ export async function registerArtifactRoutes(app, opts = {}) {
     reply.header('cache-control', 'no-store');
     const artifact = await store.get(request.params.id);
     if (!artifact) return reply.code(404).send(NOT_FOUND);
-    return present(artifact);
+    const all = (await store.all()) ?? new Map();
+    const alternatives = [...all.values()]
+      .filter((entry) => entry.altOf === artifact.id)
+      .sort((a, b) => b.created.localeCompare(a.created) || a.title.localeCompare(b.title))
+      .map(present);
+    const parent = artifact.altOf ? await store.get(artifact.altOf) : null;
+    return {
+      ...present(artifact),
+      alternatives,
+      parent: parent ? { id: parent.id, title: parent.title } : null,
+    };
   });
 
   app.put('/api/artifacts/:id/categories', async (request, reply) => {

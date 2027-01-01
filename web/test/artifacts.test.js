@@ -192,7 +192,7 @@ describe('the page', () => {
     assert.equal(search.value, '');
   });
 
-  test('a page shows its picture under a button for a new tab, a video a player', () => {
+  test('a page shows its picture under a button for a new tab, a video a player', async () => {
     open();
 
     artifactsPage.update(body, ctx(['a'], { search: '?group=type' }));
@@ -207,6 +207,9 @@ describe('the page', () => {
     assert.equal(byTag('video').length, 1);
 
     artifactsPage.update(body, ctx(['nope']));
+    // The address is not in the list, so the page asks for it one by one and
+    // only then says there is no artefact at this address.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.match(byClass('art-note')[0].textContent, /no artefact/);
   });
 

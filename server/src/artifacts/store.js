@@ -148,12 +148,17 @@ async function readArtifact(folder, relativeFolder) {
   let created = Date.parse(text(manifest.created));
   if (Number.isNaN(created)) created = (await stat(path)).mtimeMs;
 
+  // An artefact can say which one it is an alternative version of. It then stays
+  // off the all-artefacts listing and only shows at the bottom of that one.
+  const altOf = ID.test(text(manifest.altOf)) ? text(manifest.altOf).toLowerCase() : null;
+
   return {
     artifact: {
       id: manifest.id.toLowerCase(),
       title,
       description: text(manifest.description),
       categories: categoriesOf(manifest) ?? [],
+      altOf,
       created: new Date(created).toISOString(),
       folder: relativeFolder,
       kind: files[0].kind,

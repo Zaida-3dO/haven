@@ -225,6 +225,7 @@ async function readExisting(folder) {
  * @param {string} [opts.thumbnail] an image to use for the card
  * @param {string[]} [opts.sources] kept in `_source/`: never listed or served
  * @param {string} [opts.reach] a folder whose files a page may also pull in
+ * @param {string} [opts.altOf] the id of the artefact this is an alternative version of
  * @param {typeof spawnSync} [opts.run]
  * @param {typeof shootPages} [opts.shoot]
  */
@@ -309,6 +310,10 @@ export async function publishArtifact(opts) {
     description: opts.description ?? existing?.description ?? '',
     categories: categoriesOf(existing) ?? cleanCategories(opts.categories),
     created: opts.created ?? existing?.created ?? new Date().toISOString().slice(0, 10),
+    // Kept across a republish, or a forgotten flag would quietly unlink it.
+    ...((opts.altOf ?? existing?.altOf)
+      ? { altOf: String(opts.altOf ?? existing.altOf).toLowerCase() }
+      : {}),
     ...(thumbnail ? { thumbnail } : {}),
     files: listed.map(({ path, label }, index) => {
       const preview = previewOf(index, place(path));
